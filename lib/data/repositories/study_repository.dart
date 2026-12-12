@@ -46,9 +46,9 @@ class StudyRepository {
   Future<UserStats> fetchStats() async {
     try {
       final uid = _authRepository.requireUid;
-      final snapshot = await _userRef(
-        uid,
-      ).get().timeout(AppConstants.networkTimeout);
+      final snapshot = await _userRef(uid)
+          .get()
+          .timeout(AppConstants.networkTimeout);
       final data = snapshot.data();
       return data == null ? UserStats.initial() : UserStats.fromMap(data);
     } catch (e) {
@@ -123,35 +123,31 @@ class StudyRepository {
     try {
       final uid = _authRepository.requireUid;
       final deviceId = await _deviceIdService.getDeviceId();
-      final user = await _userRef(
-        uid,
-      ).get().timeout(AppConstants.networkTimeout);
+      final user = await _userRef(uid)
+          .get()
+          .timeout(AppConstants.networkTimeout);
       final activeId = user.data()?['activeSessionId'] as String?;
       if (activeId == null) return null;
-      final session = await _sessions(
-        uid,
-      ).doc(activeId).get().timeout(AppConstants.networkTimeout);
+      final session = await _sessions(uid)
+          .doc(activeId)
+          .get()
+          .timeout(AppConstants.networkTimeout);
       final data = session.data();
       if (data == null || data['status'] != SessionStatus.active.name) {
         return null;
       }
-      return StudySession.fromMap(
-        session.id,
-        data,
-        currentDeviceId: deviceId,
-      );
+      return StudySession.fromMap(session.id, data, currentDeviceId: deviceId);
     } catch (e) {
       throw toAppException(e);
     }
   }
 
   Future<StudySession> startSession(int plannedMinutes) async {
-    if (plannedMinutes < AppConstants.minSessionMinutes ||
-        plannedMinutes > AppConstants.maxSessionMinutes) {
+    if (plannedMinutes < AppConstants.minSessionMinutes) {
       throw const AppException(
         AppErrorType.invalidInput,
-        'Choose a session between ${AppConstants.minSessionMinutes} and '
-        '${AppConstants.maxSessionMinutes} minutes.',
+        'Choose a session of at least ${AppConstants.minSessionMinutes} '
+        'minute.',
       );
     }
     try {

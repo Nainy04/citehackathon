@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../data/services/map_launcher.dart';
 import '../../view_models/place_details_view_model.dart';
 import '../theme/app_visual_tokens.dart';
 import '../widgets/icon_names.dart';
@@ -179,6 +180,35 @@ class PlaceDetailsView extends GetView<PlaceDetailsViewModel> {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.lg),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final opened = await MapLauncher.openInMaps(
+                                latitude: place.latitude,
+                                longitude: place.longitude,
+                                label: place.name,
+                              );
+                              if (!opened && context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Could not open Maps on this device.',
+                                      ),
+                                    ),
+                                  );
+                              }
+                            },
+                            icon: Icon(
+                              Icons.directions_outlined,
+                              color: tokens.cyan,
+                            ),
+                            label: const Text('Open in Maps'),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
                         SizedBox(
                           width: double.infinity,
                           child: favourite

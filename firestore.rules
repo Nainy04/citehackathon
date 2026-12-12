@@ -22,9 +22,14 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // Must match AppConstants.pointsPerMinute (2).
+    // Must match AppConstants.pointsFor(minutes) in app_constants.dart.
     function pointsFor(minutes) {
-      return minutes * 2;
+      return minutes * 2
+        + (minutes >= 60 ? 20 : 0)
+        + (minutes >= 120 ? 40 : 0)
+        + (minutes >= 240 ? 80 : 0)
+        + (minutes >= 360 ? 120 : 0)
+        + (minutes >= 480 ? 160 : 0);
     }
 
     // Must match DayKey.fromInstant: yyyymmdd in UTC+5.
@@ -110,7 +115,6 @@ service cloud.firestore {
           && request.resource.data.status == 'active'
           && request.resource.data.plannedMinutes is int
           && request.resource.data.plannedMinutes >= 1
-          && request.resource.data.plannedMinutes <= 240
           && request.resource.data.focusedSeconds == 0
           && request.resource.data.pointsAwarded == 0
           && request.resource.data.startedAt == request.time;

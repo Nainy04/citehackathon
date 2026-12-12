@@ -179,23 +179,10 @@ class AuthView extends GetView<AuthViewModel> {
                                 InlineMessage(message: error),
                                 const SizedBox(height: AppSpacing.lg),
                               ],
-                              SizedBox(
-                                height: 52,
-                                child: FilledButton(
-                                  onPressed: loading ? null : controller.submit,
-                                  child: loading
-                                      ? const SizedBox.square(
-                                          dimension: 22,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                          ),
-                                        )
-                                      : Text(
-                                          isRegister
-                                              ? 'Create account'
-                                              : 'Log in',
-                                        ),
-                                ),
+                              NeonGradientButton(
+                                onPressed: controller.submit,
+                                isLoading: loading,
+                                label: isRegister ? 'Create account' : 'Log in',
                               ),
                             ],
                           ),

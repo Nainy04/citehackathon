@@ -152,6 +152,9 @@ class _TimerPanel extends StatelessWidget {
     final error = controller.error.value;
     final info = controller.info.value;
     final interruptions = controller.interruptions.value;
+    final breakOffered = controller.breakOffered.value;
+    final isOnBreak = controller.isOnBreak.value;
+    final breakLabel = controller.breakRemainingLabel;
     // Read so Obx rebuilds every tick.
     final label = controller.remainingLabel;
     final progress = isIdle ? 0.0 : controller.progress;
@@ -254,6 +257,20 @@ class _TimerPanel extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.section),
+        if (breakOffered) ...[
+          _PomodoroBreakPromptCard(
+            breakMinutes: controller.breakMinutes,
+            onStartBreak: controller.startBreak,
+            onSkipBreak: controller.skipBreak,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (isOnBreak) ...[
+          _PomodoroBreakActiveCard(
+            remainingLabel: breakLabel,
+            onEndBreak: controller.endBreak,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         if (info != null && info.trim().isNotEmpty) ...[
           InlineMessage(message: info, isError: false),
           const SizedBox(height: AppSpacing.md),
@@ -267,19 +284,13 @@ class _TimerPanel extends StatelessWidget {
           borderRadius: AppRadii.glass,
           padding: const EdgeInsets.all(AppSpacing.sm),
           child: isIdle
-              ? SizedBox(
-                  width: double.infinity,
+              ? NeonGradientButton(
+                  onPressed: controller.start,
+                  isLoading: busy,
                   height: 54,
-                  child: FilledButton.icon(
-                    onPressed: busy ? null : controller.start,
-                    icon: busy
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Start focus'),
-                  ),
+                  borderRadius: AppRadii.lg,
+                  icon: Icons.play_arrow_rounded,
+                  label: 'Start focus',
                 )
               : Row(
                   children: [
@@ -296,22 +307,21 @@ class _TimerPanel extends StatelessWidget {
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       flex: 2,
-                      child: SizedBox(
-                        height: 54,
-                        child: isPaused
-                            ? FilledButton.icon(
-                                onPressed: busy ? null : controller.resume,
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                label: const Text('Resume'),
-                              )
-                            : FilledButton.icon(
-                                onPressed: busy
-                                    ? null
-                                    : () => controller.pause(),
-                                icon: const Icon(Icons.pause_rounded),
-                                label: const Text('Pause'),
-                              ),
-                      ),
+                      child: isPaused
+                          ? NeonGradientButton(
+                              onPressed: busy ? null : controller.resume,
+                              height: 54,
+                              borderRadius: AppRadii.lg,
+                              icon: Icons.play_arrow_rounded,
+                              label: 'Resume',
+                            )
+                          : NeonGradientButton(
+                              onPressed: busy ? null : () => controller.pause(),
+                              height: 54,
+                              borderRadius: AppRadii.lg,
+                              icon: Icons.pause_rounded,
+                              label: 'Pause',
+                            ),
                     ),
                   ],
                 ),
@@ -588,97 +598,119 @@ Future<void> _showCustomDurationDialog(
   BuildContext context,
   TimerViewModel controller,
 ) async {
-  final current = controller.selectedMinutes.value;
-  final hoursController = TextEditingController(text: '${current ~/ 60}');
-  final minutesController = TextEditingController(text: '${current % 60}');
-
   final chosenMinutes = await showDialog<int>(
     context: context,
-    builder: (dialogContext) {
-      return StatefulBuilder(
-        builder: (context, setState) {
-          final hours = int.tryParse(hoursController.text.trim()) ?? 0;
-          final mins = int.tryParse(minutesController.text.trim()) ?? 0;
-          final totalMinutes = hours * 60 + mins;
-          final errorText = controller.validateCustomMinutes('$totalMinutes');
-          final tokens = AppSpatialTokens.of(context);
-          final textTheme = Theme.of(context).textTheme;
-
-          return AlertDialog(
-            title: const Text('Custom focus duration'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: hoursController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Hours',
-                          hintText: '0',
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: TextField(
-                        controller: minutesController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Minutes',
-                          hintText: '25',
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  errorText ??
-                      'Total: ${UiFormat.minutes(totalMinutes)} '
-                          '(+${AppConstants.pointsFor(totalMinutes)} points)',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: errorText != null
-                        ? tokens.error
-                        : tokens.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: errorText == null
-                    ? () => Navigator.of(dialogContext).pop(totalMinutes)
-                    : null,
-                child: const Text('Set'),
-              ),
-            ],
-          );
-        },
-      );
-    },
+    builder: (dialogContext) => _CustomDurationDialog(
+      initialMinutes: controller.selectedMinutes.value,
+      validator: controller.validateCustomMinutes,
+    ),
   );
-
-  hoursController.dispose();
-  minutesController.dispose();
 
   if (chosenMinutes != null) {
     controller.selectCustomDuration(chosenMinutes);
+  }
+}
+
+class _CustomDurationDialog extends StatefulWidget {
+  const _CustomDurationDialog({
+    required this.initialMinutes,
+    required this.validator,
+  });
+
+  final int initialMinutes;
+  final String? Function(String?) validator;
+
+  @override
+  State<_CustomDurationDialog> createState() => _CustomDurationDialogState();
+}
+
+class _CustomDurationDialogState extends State<_CustomDurationDialog> {
+  late final TextEditingController _hoursController = TextEditingController(
+    text: '${widget.initialMinutes ~/ 60}',
+  );
+  late final TextEditingController _minutesController = TextEditingController(
+    text: '${widget.initialMinutes % 60}',
+  );
+
+  @override
+  void dispose() {
+    _hoursController.dispose();
+    _minutesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hours = int.tryParse(_hoursController.text.trim()) ?? 0;
+    final mins = int.tryParse(_minutesController.text.trim()) ?? 0;
+    final totalMinutes = hours * 60 + mins;
+    final errorText = widget.validator('$totalMinutes');
+    final tokens = AppSpatialTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    final bonus = AppConstants.bonusPointsFor(totalMinutes);
+    final totalPoints = AppConstants.pointsFor(totalMinutes);
+
+    return AlertDialog(
+      title: const Text('Custom focus duration'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _hoursController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Hours',
+                    hintText: '0',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: TextField(
+                  controller: _minutesController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Minutes',
+                    hintText: '25',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            errorText ??
+                'Total: ${UiFormat.minutes(totalMinutes)} '
+                    '(+$totalPoints points'
+                    '${bonus > 0 ? ' · incl. +$bonus bonus' : ''})',
+            style: textTheme.bodySmall?.copyWith(
+              color: errorText != null ? tokens.error : tokens.textSecondary,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: errorText == null
+              ? () => Navigator.of(context).pop(totalMinutes)
+              : null,
+          child: const Text('Set'),
+        ),
+      ],
+    );
   }
 }
 

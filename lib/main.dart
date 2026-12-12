@@ -64,7 +64,8 @@ class MainApp extends StatelessWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+     
+darkTheme: AppTheme.dark,
       initialBinding: AppBinding(),
       initialRoute: initialRoute,
       getPages: AppPages.pages,

@@ -12,45 +12,47 @@ abstract final class AppSpacing {
   static const double xxl = 40;
 }
 
-/// Consistent corner radii for Midnight Focus Spatial Glass surfaces.
+/// Consistent corner radii for Spatial Neon-Glass surfaces.
 abstract final class AppRadii {
   static const double sm = 10;
   static const double md = 14;
   static const double lg = 20;
-  static const double glass = 24;
+  static const double glass = 28;
   static const double pill = 999;
 }
 
-/// Midnight Focus — Spatial Glass Edition palette constants.
+/// Deep Dark Mode 3D Spatial & Floating Neon-Glass palette constants.
 abstract final class MidnightPalette {
-  // Primary dark surfaces
-  static const Color obsidianBackground = Color(0xFF101615);
-  static const Color midnightTeal = Color(0xFF122C2C);
-  static const Color deepBackground = Color(0xFF151E1B);
-  static const Color forestEmerald = Color(0xFF174638);
-  static const Color primarySurface = Color(0xFF1C2925);
-  static const Color graphiteGlass = Color(0xFF293936);
-  static const Color elevatedSurface = Color(0xFF30433C);
+  // Obsidian canvas & smoked glass surfaces
+  static const Color obsidianBackground = Color(0xFF06080F);
+  static const Color midnightTeal = Color(0xFF090B14);
+  static const Color deepBackground = Color(0xFF0C0F1A);
+  static const Color forestEmerald = Color(0xFF161B2E);
+  static const Color primarySurface = Color(0xFF131726);
+  static const Color graphiteGlass = Color(0xFF171C2E);
+  static const Color elevatedSurface = Color(0xFF1E253D);
 
-  // Accents
-  static const Color electricMint = Color(0xFFB8F5A5);
-  static const Color glacierCyan = Color(0xFF86DDE1);
-  static const Color mutedLavender = Color(0xFFB8ABE8);
-  static const Color champagneGold = Color(0xFFE7C58B);
+  // Neon & luminous accents
+  static const Color electricMint = Color(0xFF00F0FF);
+  static const Color glacierCyan = Color(0xFF00E5FF);
+  static const Color mutedLavender = Color(0xFF8B5CF6);
+  static const Color neonViolet = Color(0xFF7C3AED);
+  static const Color neonMagenta = Color(0xFFEC4899);
+  static const Color champagneGold = Color(0xFFFBBF24);
 
   // Typography & borders
-  static const Color primaryText = Color(0xFFF1F6F4);
-  static const Color secondaryText = Color(0xFFA7B8AF);
-  static const Color mutedText = Color(0xFF8B9E95);
-  static const Color border = Color(0xFF3A5047);
+  static const Color primaryText = Color(0xFFF8FAFC);
+  static const Color secondaryText = Color(0xFFA5B4CE);
+  static const Color mutedText = Color(0xFF6E7E9B);
+  static const Color border = Color(0xFF28324E);
 
   // Semantic
-  static const Color success = Color(0xFF7BD6A5);
-  static const Color warning = Color(0xFFE7C58B);
-  static const Color error = Color(0xFFF08080);
+  static const Color success = Color(0xFF34D399);
+  static const Color warning = Color(0xFFFBBF24);
+  static const Color error = Color(0xFFFB7185);
 }
 
-/// Theme-aware visual tokens for both Dark (Midnight Focus) and Light modes.
+/// Theme-aware visual tokens for both Dark (Obsidian Neon-Glass) and Light modes.
 @immutable
 class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
   const AppSpatialTokens({
@@ -58,9 +60,11 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
     required this.bgBottom,
     required this.ambientPrimary,
     required this.ambientSecondary,
+    required this.ambientTertiary,
     required this.surface,
     required this.elevatedSurface,
     required this.glassSurface,
+    required this.glassSurfaceBottom,
     required this.glassBorder,
     required this.glassHighlight,
     required this.heroStart,
@@ -82,9 +86,11 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
   final Color bgBottom;
   final Color ambientPrimary;
   final Color ambientSecondary;
+  final Color ambientTertiary;
   final Color surface;
   final Color elevatedSurface;
   final Color glassSurface;
+  final Color glassSurfaceBottom;
   final Color glassBorder;
   final Color glassHighlight;
   final Color heroStart;
@@ -104,15 +110,17 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
   static const AppSpatialTokens dark = AppSpatialTokens(
     bgTop: MidnightPalette.midnightTeal,
     bgBottom: MidnightPalette.obsidianBackground,
-    ambientPrimary: Color(0x38174638),
-    ambientSecondary: Color(0x2286DDE1),
-    surface: MidnightPalette.primarySurface,
+    ambientPrimary: Color(0x4000F0FF),
+    ambientSecondary: Color(0x3D8B5CF6),
+    ambientTertiary: Color(0x30EC4899),
+    surface: Color(0xCC131726),
     elevatedSurface: MidnightPalette.elevatedSurface,
-    glassSurface: Color(0xBF293936),
-    glassBorder: Color(0x33F1F6F4),
-    glassHighlight: Color(0x1CF1F6F4),
-    heroStart: MidnightPalette.forestEmerald,
-    heroEnd: MidnightPalette.midnightTeal,
+    glassSurface: Color(0xA6131726),
+    glassSurfaceBottom: Color(0x730C0F1A),
+    glassBorder: Color(0x26FFFFFF),
+    glassHighlight: Color(0x1A00F0FF),
+    heroStart: Color(0xFF161E35),
+    heroEnd: Color(0xFF0E1324),
     mint: MidnightPalette.electricMint,
     cyan: MidnightPalette.glacierCyan,
     lavender: MidnightPalette.mutedLavender,
@@ -127,28 +135,30 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
   );
 
   static const AppSpatialTokens light = AppSpatialTokens(
-    bgTop: Color(0xFFE7F2EE),
-    bgBottom: Color(0xFFF4F8F6),
-    ambientPrimary: Color(0x30B8F5A5),
-    ambientSecondary: Color(0x2886DDE1),
+    bgTop: Color(0xFFEEF3FF),
+    bgBottom: Color(0xFFF7F9FC),
+    ambientPrimary: Color(0x2800C4CC),
+    ambientSecondary: Color(0x247C3AED),
+    ambientTertiary: Color(0x1CEC4899),
     surface: Color(0xFFFFFFFF),
-    elevatedSurface: Color(0xFFECF4F1),
+    elevatedSurface: Color(0xFFEEF2F8),
     glassSurface: Color(0xCCFFFFFF),
-    glassBorder: Color(0x33174638),
+    glassSurfaceBottom: Color(0xA6F4F7FC),
+    glassBorder: Color(0x261E293B),
     glassHighlight: Color(0x80FFFFFF),
-    heroStart: Color(0xFF174638),
-    heroEnd: Color(0xFF122C2C),
-    mint: Color(0xFF157A56),
-    cyan: Color(0xFF0E7C86),
-    lavender: Color(0xFF6B59C8),
-    gold: Color(0xFFB37B22),
-    success: Color(0xFF188653),
-    warning: Color(0xFFB37B22),
-    error: Color(0xFFC94444),
-    textPrimary: Color(0xFF101B18),
-    textSecondary: Color(0xFF425951),
-    textMuted: Color(0xFF6B8179),
-    border: Color(0xFFD2E0DA),
+    heroStart: Color(0xFF13192F),
+    heroEnd: Color(0xFF1E1B3A),
+    mint: Color(0xFF0891B2),
+    cyan: Color(0xFF0284C7),
+    lavender: Color(0xFF7C3AED),
+    gold: Color(0xFFD97706),
+    success: Color(0xFF059669),
+    warning: Color(0xFFD97706),
+    error: Color(0xFFE11D48),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF475569),
+    textMuted: Color(0xFF64748B),
+    border: Color(0xFFD8E0EC),
   );
 
   static AppSpatialTokens of(BuildContext context) {
@@ -162,9 +172,11 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
     Color? bgBottom,
     Color? ambientPrimary,
     Color? ambientSecondary,
+    Color? ambientTertiary,
     Color? surface,
     Color? elevatedSurface,
     Color? glassSurface,
+    Color? glassSurfaceBottom,
     Color? glassBorder,
     Color? glassHighlight,
     Color? heroStart,
@@ -186,9 +198,11 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
       bgBottom: bgBottom ?? this.bgBottom,
       ambientPrimary: ambientPrimary ?? this.ambientPrimary,
       ambientSecondary: ambientSecondary ?? this.ambientSecondary,
+      ambientTertiary: ambientTertiary ?? this.ambientTertiary,
       surface: surface ?? this.surface,
       elevatedSurface: elevatedSurface ?? this.elevatedSurface,
       glassSurface: glassSurface ?? this.glassSurface,
+      glassSurfaceBottom: glassSurfaceBottom ?? this.glassSurfaceBottom,
       glassBorder: glassBorder ?? this.glassBorder,
       glassHighlight: glassHighlight ?? this.glassHighlight,
       heroStart: heroStart ?? this.heroStart,
@@ -219,9 +233,15 @@ class AppSpatialTokens extends ThemeExtension<AppSpatialTokens> {
         other.ambientSecondary,
         t,
       )!,
+      ambientTertiary: Color.lerp(ambientTertiary, other.ambientTertiary, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
       elevatedSurface: Color.lerp(elevatedSurface, other.elevatedSurface, t)!,
       glassSurface: Color.lerp(glassSurface, other.glassSurface, t)!,
+      glassSurfaceBottom: Color.lerp(
+        glassSurfaceBottom,
+        other.glassSurfaceBottom,
+        t,
+      )!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       glassHighlight: Color.lerp(glassHighlight, other.glassHighlight, t)!,
       heroStart: Color.lerp(heroStart, other.heroStart, t)!,

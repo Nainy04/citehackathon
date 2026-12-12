@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_visual_tokens.dart';
 
-/// Midnight Focus — Spatial Glass Edition theme for Beat the Scroll.
-///
-/// Plugged into `main.dart` via `theme: AppTheme.light, darkTheme: AppTheme.dark`.
+/// Deep Dark Mode 3D Spatial & Floating Neon-Glass theme for Beat the Scroll.
 abstract final class AppTheme {
   static ThemeData get light => _build(Brightness.light);
 
@@ -20,18 +18,18 @@ abstract final class AppTheme {
             onPrimary: MidnightPalette.obsidianBackground,
             primaryContainer: MidnightPalette.forestEmerald,
             onPrimaryContainer: MidnightPalette.primaryText,
-            secondary: MidnightPalette.glacierCyan,
-            onSecondary: MidnightPalette.obsidianBackground,
+            secondary: MidnightPalette.mutedLavender,
+            onSecondary: MidnightPalette.primaryText,
             secondaryContainer: MidnightPalette.graphiteGlass,
             onSecondaryContainer: MidnightPalette.primaryText,
-            tertiary: MidnightPalette.mutedLavender,
-            onTertiary: MidnightPalette.obsidianBackground,
-            tertiaryContainer: Color(0xFF2B2740),
+            tertiary: MidnightPalette.neonMagenta,
+            onTertiary: MidnightPalette.primaryText,
+            tertiaryContainer: Color(0xFF281938),
             onTertiaryContainer: MidnightPalette.primaryText,
             error: MidnightPalette.error,
             onError: MidnightPalette.obsidianBackground,
-            errorContainer: Color(0xFF3E2023),
-            onErrorContainer: Color(0xFFFFDADA),
+            errorContainer: Color(0xFF3C1926),
+            onErrorContainer: Color(0xFFFFD6DF),
             surface: MidnightPalette.obsidianBackground,
             onSurface: MidnightPalette.primaryText,
             onSurfaceVariant: MidnightPalette.secondaryText,
@@ -44,27 +42,26 @@ abstract final class AppTheme {
             surfaceContainerHighest: MidnightPalette.elevatedSurface,
           )
         : ColorScheme.fromSeed(
-            seedColor: const Color(0xFF174638),
+            seedColor: const Color(0xFF0891B2),
             brightness: Brightness.light,
           ).copyWith(
             primary: tokens.mint,
             onPrimary: Colors.white,
-            primaryContainer: const Color(0xFFD5F3E3),
-            onPrimaryContainer: const Color(0xFF0D2E22),
-            secondary: tokens.cyan,
-            secondaryContainer: const Color(0xFFDDF3F5),
-            onSecondaryContainer: const Color(0xFF0E373C),
-            tertiary: tokens.lavender,
-            surface: const Color(0xFFF4F8F6),
+            primaryContainer: const Color(0xFFE0F2FE),
+            onPrimaryContainer: const Color(0xFF0C4A6E),
+            secondary: tokens.lavender,
+            secondaryContainer: const Color(0xFFEDE9FE),
+            onSecondaryContainer: const Color(0xFF4C1D95),
+            surface: const Color(0xFFF7F9FC),
             onSurface: tokens.textPrimary,
             onSurfaceVariant: tokens.textSecondary,
             outline: tokens.textMuted,
             outlineVariant: tokens.border,
             surfaceContainerLowest: Colors.white,
             surfaceContainerLow: tokens.surface,
-            surfaceContainer: const Color(0xFFEDF4F0),
+            surfaceContainer: const Color(0xFFEEF2F8),
             surfaceContainerHigh: tokens.elevatedSurface,
-            surfaceContainerHighest: const Color(0xFFE0ECE7),
+            surfaceContainerHighest: const Color(0xFFE2E8F0),
           );
 
     final baseTextTheme = ThemeData(
@@ -134,19 +131,19 @@ abstract final class AppTheme {
         color: tokens.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          side: BorderSide(color: tokens.border.withValues(alpha: 0.75)),
+          side: BorderSide(color: tokens.glassBorder, width: 1.2),
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: tokens.border.withValues(alpha: 0.6),
+        color: tokens.border.withValues(alpha: 0.65),
         thickness: 1,
         space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? MidnightPalette.graphiteGlass.withValues(alpha: 0.55)
-            : tokens.elevatedSurface.withValues(alpha: 0.85),
+            ? Colors.black.withValues(alpha: 0.35)
+            : tokens.elevatedSurface.withValues(alpha: 0.9),
         hintStyle: TextStyle(color: tokens.textMuted),
         labelStyle: TextStyle(color: tokens.textSecondary),
         prefixIconColor: tokens.textSecondary,
@@ -157,11 +154,11 @@ abstract final class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: BorderSide(color: tokens.border.withValues(alpha: 0.7)),
+          borderSide: BorderSide(color: tokens.glassBorder, width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: BorderSide(color: tokens.border.withValues(alpha: 0.7)),
+          borderSide: BorderSide(color: tokens.glassBorder, width: 1.2),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
@@ -191,7 +188,7 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 50),
           foregroundColor: tokens.textPrimary,
-          side: BorderSide(color: tokens.border),
+          side: BorderSide(color: tokens.glassBorder, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
@@ -206,12 +203,12 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: isDark
-            ? MidnightPalette.graphiteGlass.withValues(alpha: 0.55)
+            ? MidnightPalette.primarySurface.withValues(alpha: 0.72)
             : tokens.elevatedSurface,
         selectedColor: isDark
-            ? MidnightPalette.forestEmerald
+            ? MidnightPalette.mutedLavender.withValues(alpha: 0.28)
             : tokens.mint.withValues(alpha: 0.16),
-        side: BorderSide(color: tokens.border.withValues(alpha: 0.7)),
+        side: BorderSide(color: tokens.glassBorder, width: 1.1),
         labelStyle: textTheme.labelLarge?.copyWith(
           color: tokens.textPrimary,
           fontSize: 13,
@@ -221,15 +218,19 @@ abstract final class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: tokens.surface,
+        backgroundColor: isDark
+            ? MidnightPalette.primarySurface
+            : tokens.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.glass),
-          side: BorderSide(color: tokens.glassBorder),
+          side: BorderSide(color: tokens.glassBorder, width: 1.2),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: tokens.surface,
+        backgroundColor: isDark
+            ? MidnightPalette.primarySurface
+            : tokens.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(

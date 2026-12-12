@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/routes/app_routes.dart';
 import '../../data/models/place_category.dart';
+import '../../data/services/map_launcher.dart';
 import '../../view_models/places_view_model.dart';
 import '../theme/app_visual_tokens.dart';
 import '../widgets/icon_names.dart';
@@ -276,6 +277,11 @@ class _PlacesViewState extends State<PlacesView> {
                           categoryIcon: iconFromName(place.category.iconName),
                           distanceText: place.distanceLabel ?? '—',
                           onTap: () => controller.openPlace(place),
+                          onOpenMaps: () => MapLauncher.openInMaps(
+                            latitude: place.latitude,
+                            longitude: place.longitude,
+                            label: place.name,
+                          ),
                         );
                       },
                     ),

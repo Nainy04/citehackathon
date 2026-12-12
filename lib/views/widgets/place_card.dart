@@ -15,6 +15,7 @@ class PlaceCard extends StatelessWidget {
     this.rating,
     this.isOpenNow,
     this.onTap,
+    this.onOpenMaps,
     this.trailing,
   });
 
@@ -26,6 +27,7 @@ class PlaceCard extends StatelessWidget {
   final double? rating;
   final bool? isOpenNow;
   final VoidCallback? onTap;
+  final VoidCallback? onOpenMaps;
   final Widget? trailing;
 
   @override
@@ -34,6 +36,7 @@ class PlaceCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final placeRating = rating;
     final open = isOpenNow;
+    final openMaps = onOpenMaps;
     final action = trailing;
 
     return SpatialCard(
@@ -116,6 +119,14 @@ class PlaceCard extends StatelessWidget {
               ],
             ),
           ),
+          if (openMaps != null) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'Open in Maps',
+              onPressed: openMaps,
+              icon: Icon(Icons.directions_outlined, color: tokens.cyan),
+            ),
+          ],
           if (action != null) ...[const SizedBox(width: 4), action],
         ],
       ),

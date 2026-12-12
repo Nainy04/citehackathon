@@ -73,20 +73,16 @@ class HomeView extends GetView<HomeViewModel> {
         child: GlassSurface(
           useBlur: true,
           borderRadius: AppRadii.pill,
-          borderColor: tokens.mint.withValues(alpha: 0.40),
+          borderColor: tokens.mint.withValues(alpha: 0.45),
           padding: const EdgeInsets.all(6),
           child: SizedBox(
-            height: 50,
-            child: FilledButton.icon(
+            width: 210,
+            child: NeonGradientButton(
               onPressed: controller.openTimer,
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 22),
-              label: const Text('Start focus'),
+              height: 50,
+              borderRadius: AppRadii.pill,
+              icon: Icons.play_arrow_rounded,
+              label: 'Start focus',
             ),
           ),
         ),

@@ -7,30 +7,42 @@ abstract final class AppConstants {
 
   /// Adds a 1-minute session for live demos: `--dart-define=DEMO_MODE=true`.
   static const bool demoMode = bool.fromEnvironment('DEMO_MODE');
+  static const int pomodoroIntervalMinutes = 25;
 
   /// Study durations the user can pick, in minutes.
   /// Must match `plannedMinutes in [...]` in firestore.rules.
-  static const List<int> durationOptions = <int>[
-    if (demoMode) 1,
-    25,
-    45,
-    60,
-  ];
+  static const List<int> durationOptions = <int>[if (demoMode) 1, 25, 45, 60];
 
   static const int defaultDurationMinutes = 25;
 
-  /// Limits for a custom session length typed by the user.
-  /// Must match the plannedMinutes range in firestore.rules.
+  /// Minimum custom session length typed by the user (no upper limit).
+  /// Must match the plannedMinutes check in firestore.rules.
   static const int minSessionMinutes = 1;
-  static const int maxSessionMinutes = 240;
 
   /// Pomodoro: after a completed session the user is offered this break.
   static const int breakMinutes = 5;
 
-  /// Points per focused minute. Must match `pointsFor()` in firestore.rules.
+  /// Base points per focused minute. Must match `pointsFor()` in firestore.rules.
   static const int pointsPerMinute = 2;
 
-  static int pointsFor(int plannedMinutes) => plannedMinutes * pointsPerMinute;
+  /// Tiered milestone bonus for longer uninterrupted focus sessions.
+  /// Must match `pointsFor()` in firestore.rules.
+  static int bonusPointsFor(int plannedMinutes) {
+    if (plannedMinutes < minSessionMinutes) return 0;
+    var bonus = 0;
+    if (plannedMinutes >= 60) bonus += 20;
+    if (plannedMinutes >= 120) bonus += 40;
+    if (plannedMinutes >= 240) bonus += 80;
+    if (plannedMinutes >= 360) bonus += 120;
+    if (plannedMinutes >= 480) bonus += 160;
+    return bonus;
+  }
+
+  /// Total points awarded for a completed session: base (2/min) + tier bonus.
+  static int pointsFor(int plannedMinutes) {
+    if (plannedMinutes < minSessionMinutes) return 0;
+    return plannedMinutes * pointsPerMinute + bonusPointsFor(plannedMinutes);
+  }
 
   static const int defaultDailyGoalMinutes = 120;
   static const List<int> dailyGoalOptions = <int>[60, 90, 120, 180, 240];
