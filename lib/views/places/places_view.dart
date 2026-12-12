@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/errors/app_exception.dart';
 import '../../core/routes/app_routes.dart';
-import '../../data/models/places_error_type.dart';
-import '../../data/models/study_place.dart';
+import '../../data/models/place_category.dart';
 import '../../view_models/places_view_model.dart';
+import '../widgets/icon_names.dart';
 import '../widgets/place_card.dart';
-import '../widgets/place_category_icon.dart';
 import '../widgets/state_panels.dart';
-import '../widgets/ui_format.dart';
+import 'widgets/places_map.dart';
 
-/// Nearby libraries, study centres and cafés, nearest first,
-/// with search and category filters.
+/// Nearby libraries, study centres and cafés, nearest first, as a list or a
+/// map, with search and category filters.
 class PlacesView extends StatefulWidget {
   const PlacesView({super.key});
 
@@ -31,50 +31,53 @@ class _PlacesViewState extends State<PlacesView> {
     super.dispose();
   }
 
-  void _clearFilters() {
+  void _clearSearch() {
     _searchController.clear();
-    controller.updateSearch('');
-    controller.selectCategory(null);
+    controller.clearSearch();
+    setState(() {});
   }
 
-  Widget _buildError(PlacesErrorType? type, String message) {
-    switch (type) {
-      case PlacesErrorType.permissionDenied:
-        return ErrorPanel(
-          icon: Icons.location_disabled_outlined,
-          title: 'Location permission needed',
-          message: message,
-          retryLabel: 'Allow location',
-          onRetry: controller.loadNearby,
-          secondaryLabel: 'Open settings',
-          onSecondary: controller.openLocationSettings,
-        );
-      case PlacesErrorType.serviceDisabled:
-        return ErrorPanel(
-          icon: Icons.location_off_outlined,
-          title: 'Location is turned off',
-          message: message,
-          retryLabel: 'Try again',
-          onRetry: controller.loadNearby,
-          secondaryLabel: 'Turn on location',
-          onSecondary: controller.openLocationSettings,
-        );
-      case PlacesErrorType.noInternet:
-        return ErrorPanel(
-          icon: Icons.wifi_off_rounded,
-          title: 'No internet connection',
-          message: message,
-          onRetry: controller.loadNearby,
-        );
-      case PlacesErrorType.apiFailure:
-      case null:
-        return ErrorPanel(
-          icon: Icons.cloud_off_outlined,
-          title: "Couldn't load study places",
-          message: message,
-          onRetry: controller.loadNearby,
-        );
-    }
+  Widget _buildError(AppErrorType? type, String message) {
+    final settingsLabel = type == AppErrorType.locationDisabled
+        ? 'Turn on location'
+        : 'Open app settings';
+    final secondaryLabel = controller.canOpenSettings ? settingsLabel : null;
+
+    final (IconData icon, String title) = switch (type) {
+      AppErrorType.locationDisabled => (
+        Icons.location_off_outlined,
+        'Location is turned off',
+      ),
+      AppErrorType.locationDenied => (
+        Icons.location_disabled_outlined,
+        'Location permission needed',
+      ),
+      AppErrorType.locationDeniedForever => (
+        Icons.location_disabled_outlined,
+        'Location permission blocked',
+      ),
+      AppErrorType.noInternet => (
+        Icons.wifi_off_rounded,
+        'No internet connection',
+      ),
+      AppErrorType.timeout => (
+        Icons.hourglass_empty_rounded,
+        'This is taking too long',
+      ),
+      _ => (Icons.cloud_off_outlined, "Couldn't load study places"),
+    };
+
+    return ErrorPanel(
+      icon: icon,
+      title: title,
+      message: message,
+      retryLabel: type == AppErrorType.locationDenied
+          ? 'Allow location'
+          : 'Try again',
+      onRetry: controller.loadNearby,
+      secondaryLabel: secondaryLabel,
+      onSecondary: controller.openSettings,
+    );
   }
 
   @override
@@ -86,19 +89,18 @@ class _PlacesViewState extends State<PlacesView> {
       appBar: AppBar(
         title: const Text('Nearby study places'),
         actions: [
+          Obx(() {
+            final isMap = controller.isMapView.value;
+            return IconButton(
+              tooltip: isMap ? 'Show list' : 'Show map',
+              onPressed: controller.toggleMapView,
+              icon: Icon(isMap ? Icons.view_list_rounded : Icons.map_outlined),
+            );
+          }),
           IconButton(
             tooltip: 'My favourites',
-            onPressed: () => Get.toNamed(AppRoutes.favourites),
+            onPressed: () => Get.toNamed<dynamic>(AppRoutes.favourites),
             icon: const Icon(Icons.favorite_outline),
-          ),
-          Obx(
-            () => IconButton(
-              tooltip: 'Refresh',
-              onPressed: controller.isLoading.value
-                  ? null
-                  : controller.loadNearby,
-              icon: const Icon(Icons.my_location),
-            ),
           ),
         ],
       ),
@@ -120,11 +122,7 @@ class _PlacesViewState extends State<PlacesView> {
                     ? null
                     : IconButton(
                         tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          controller.updateSearch('');
-                          setState(() {});
-                        },
+                        onPressed: _clearSearch,
                         icon: const Icon(Icons.close),
                       ),
               ),
@@ -134,25 +132,23 @@ class _PlacesViewState extends State<PlacesView> {
             height: 48,
             child: Obx(() {
               final selected = controller.selectedCategory.value;
-              return ListView(
+              final loading = controller.isLoading.value;
+              return ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  ChoiceChip(
-                    label: const Text('All'),
-                    selected: selected == null,
-                    onSelected: (_) => controller.selectCategory(null),
-                  ),
-                  for (final category in PlaceCategory.values) ...[
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      avatar: Icon(placeCategoryIcon(category), size: 18),
-                      label: Text(placeCategoryLabel(category)),
-                      selected: selected == category,
-                      onSelected: (_) => controller.selectCategory(category),
-                    ),
-                  ],
-                ],
+                itemCount: controller.categories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, index) {
+                  final category = controller.categories[index];
+                  return ChoiceChip(
+                    avatar: Icon(iconFromName(category.iconName), size: 18),
+                    label: Text(category.label),
+                    selected: selected == category,
+                    onSelected: loading
+                        ? null
+                        : (_) => controller.selectCategory(category),
+                  );
+                },
               );
             }),
           ),
@@ -161,40 +157,54 @@ class _PlacesViewState extends State<PlacesView> {
             child: Obx(() {
               final error = controller.error.value;
               final errorType = controller.errorType.value;
-              final places = controller.visiblePlaces.toList();
-              final filtering =
-                  controller.searchQuery.value.trim().isNotEmpty ||
-                  controller.selectedCategory.value != null;
+              final places = controller.places.toList();
+              final latitude = controller.userLatitude.value;
+              final longitude = controller.userLongitude.value;
+              final isMap = controller.isMapView.value;
 
               if (controller.isLoading.value) {
                 return const LoadingPanel(
                   message: 'Finding study places near you…',
                 );
               }
-              if (error != null || errorType != null) {
-                return _buildError(
-                  errorType,
-                  error ?? 'Please try again in a moment.',
+              if (error != null) return _buildError(errorType, error);
+              if (!controller.hasLoaded.value) {
+                return const LoadingPanel(message: 'Getting your location…');
+              }
+              if (controller.isEmpty) {
+                final searching = controller.searchQuery.value
+                    .trim()
+                    .isNotEmpty;
+                final filtered =
+                    controller.selectedCategory.value != PlaceCategory.all;
+                return EmptyPanel(
+                  icon: searching
+                      ? Icons.search_off_rounded
+                      : Icons.location_searching,
+                  title: searching
+                      ? 'No matching places'
+                      : 'No study places nearby',
+                  message: controller.emptyMessage,
+                  actionLabel: searching
+                      ? 'Clear search'
+                      : filtered
+                      ? 'Show all categories'
+                      : 'Search again',
+                  onAction: searching
+                      ? _clearSearch
+                      : filtered
+                      ? () => controller.selectCategory(PlaceCategory.all)
+                      : controller.loadNearby,
                 );
               }
-              if (places.isEmpty) {
-                return filtering
-                    ? EmptyPanel(
-                        icon: Icons.search_off_rounded,
-                        title: 'No matching places',
-                        message: 'Try a different search or category.',
-                        actionLabel: 'Clear filters',
-                        onAction: _clearFilters,
-                      )
-                    : EmptyPanel(
-                        icon: Icons.location_searching,
-                        title: 'No study places nearby',
-                        message:
-                            "We couldn't find libraries, study centres or "
-                            'cafés around you. Try again from another spot.',
-                        actionLabel: 'Search again',
-                        onAction: controller.loadNearby,
-                      );
+
+              if (isMap && latitude != null && longitude != null) {
+                return PlacesMap(
+                  userLatitude: latitude,
+                  userLongitude: longitude,
+                  places: places,
+                  onOpenPlace: controller.openPlace,
+                );
               }
 
               return RefreshIndicator(
@@ -203,11 +213,11 @@ class _PlacesViewState extends State<PlacesView> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: places.length + 1,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
+                  itemBuilder: (_, index) {
                     if (index == 0) {
                       return Text(
-                        '${places.length} place${places.length == 1 ? '' : 's'}'
-                        ' · nearest first',
+                        '${places.length} place'
+                        '${places.length == 1 ? '' : 's'} · nearest first',
                         style: textTheme.labelLarge?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -217,13 +227,10 @@ class _PlacesViewState extends State<PlacesView> {
                     return PlaceCard(
                       name: place.name,
                       address: place.address,
-                      categoryLabel: placeCategoryLabel(place.category),
-                      categoryIcon: placeCategoryIcon(place.category),
-                      distanceText: UiFormat.distance(place.distanceKm),
-                      rating: place.rating,
-                      isOpenNow: place.isOpenNow,
-                      onTap: () =>
-                          Get.toNamed(AppRoutes.placeDetail, arguments: place),
+                      categoryLabel: place.category.singularLabel,
+                      categoryIcon: iconFromName(place.category.iconName),
+                      distanceText: place.distanceLabel ?? '—',
+                      onTap: () => controller.openPlace(place),
                     );
                   },
                 ),

@@ -1,29 +1,31 @@
 import 'package:flutter/material.dart';
 
-/// One badge: coloured when earned, greyed out with a lock when not.
+/// One badge: coloured when unlocked, greyed out with a lock when not.
 class BadgeTile extends StatelessWidget {
   const BadgeTile({
     super.key,
     required this.title,
     required this.description,
-    required this.earned,
+    required this.icon,
+    required this.unlocked,
   });
 
   final String title;
   final String description;
-  final bool earned;
+  final IconData icon;
+  final bool unlocked;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final iconBackground = earned
+    final iconBackground = unlocked
         ? Colors.amber.shade100
         : scheme.surfaceContainerHighest;
-    final iconColor = earned ? Colors.amber.shade800 : scheme.outline;
+    final iconColor = unlocked ? Colors.amber.shade800 : scheme.outline;
 
     return Card(
-      color: earned ? null : scheme.surfaceContainerLowest,
+      color: unlocked ? null : scheme.surfaceContainerLowest,
       child: Tooltip(
         message: description,
         child: Padding(
@@ -35,9 +37,9 @@ class BadgeTile extends StatelessWidget {
                 radius: 24,
                 backgroundColor: iconBackground,
                 child: Icon(
-                  earned ? Icons.military_tech_rounded : Icons.lock_outline,
+                  unlocked ? icon : Icons.lock_outline,
                   color: iconColor,
-                  size: 28,
+                  size: 26,
                 ),
               ),
               const SizedBox(height: 8),
@@ -47,7 +49,7 @@ class BadgeTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: textTheme.labelLarge?.copyWith(
-                  color: earned ? null : scheme.onSurfaceVariant,
+                  color: unlocked ? null : scheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 2),

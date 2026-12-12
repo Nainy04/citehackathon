@@ -10,19 +10,23 @@ class ReviewTile extends StatelessWidget {
     required this.userName,
     required this.rating,
     required this.comment,
-    required this.createdAt,
+    this.createdAt,
+    this.isMine = false,
   });
 
   final String userName;
   final int rating;
   final String comment;
-  final DateTime createdAt;
+  final DateTime? createdAt;
+  final bool isMine;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final name = userName.trim().isEmpty ? 'Student' : userName.trim();
+    final trimmed = userName.trim();
+    final name = trimmed.isEmpty ? 'Student' : trimmed;
+    final date = createdAt;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -46,18 +50,19 @@ class ReviewTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        name,
+                        isMine ? '$name (you)' : name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.titleSmall,
                       ),
                     ),
-                    Text(
-                      UiFormat.dateTime(createdAt),
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    if (date != null)
+                      Text(
+                        UiFormat.dateTime(date),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 4),

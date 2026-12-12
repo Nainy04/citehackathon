@@ -2,55 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../data/models/study_session.dart';
 import '../../view_models/progress_view_model.dart';
+import '../widgets/goal_picker.dart';
+import '../widgets/icon_names.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/state_panels.dart';
 import '../widgets/stat_tile.dart';
 import '../widgets/ui_format.dart';
 import 'widgets/badge_tile.dart';
 
-/// Progress and rewards: daily goal, points, streak, badges and history.
+/// Progress and rewards: points, streak, daily goal, badges and history.
 class ProgressView extends GetView<ProgressViewModel> {
   const ProgressView({super.key});
 
-  static const List<int> _goalOptions = [30, 60, 90, 120, 180, 240];
-
-  Future<void> _pickGoal(BuildContext context) async {
-    final current = controller.dailyGoalMinutes.value;
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Daily study goal',
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              const Text('How much focused study do you want each day?'),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final minutes in _goalOptions)
-                    ChoiceChip(
-                      label: Text(UiFormat.minutes(minutes)),
-                      selected: minutes == current,
-                      onSelected: (_) =>
-                          Navigator.of(sheetContext).pop(minutes),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _changeGoal(BuildContext context, int current) async {
+    final picked = await showGoalPicker(
+      context,
+      options: controller.goalOptions,
+      current: current,
     );
     if (picked != null && picked != current) {
       await controller.setDailyGoal(picked);
@@ -65,57 +35,72 @@ class ProgressView extends GetView<ProgressViewModel> {
       appBar: AppBar(title: const Text('Progress & rewards')),
       body: Obx(() {
         final error = controller.error.value;
+        final stats = controller.stats.value;
+        final today = controller.today.value;
         final sessions = controller.recentSessions.toList();
         final badges = controller.badges.toList();
 
-        if (controller.isLoading.value &&
-            sessions.isEmpty &&
-            controller.totalPoints.value == 0) {
+        if (stats == null) {
+          if (error != null) {
+            return ErrorPanel(
+              title: "Couldn't load your progress",
+              message: error,
+              icon: Icons.cloud_off_outlined,
+              onRetry: controller.load,
+            );
+          }
           return const LoadingPanel(message: 'Loading your progress…');
         }
-        if (error != null) {
-          return ErrorPanel(
-            title: "Couldn't load your progress",
-            message: error,
-            icon: Icons.cloud_off_outlined,
-            onRetry: controller.loadProgress,
-          );
-        }
 
-        final earnedCount = badges.where((badge) => badge.earned).length;
+        final goalMinutes = today?.goalMinutes ?? stats.dailyGoalMinutes;
 
         return RefreshIndicator(
-          onRefresh: controller.loadProgress,
+          onRefresh: controller.load,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
+              if (error != null) ...[
+                InlineMessage(message: error),
+                const SizedBox(height: 12),
+              ],
               _PointsHero(
-                points: controller.totalPoints.value,
-                streakDays: controller.streakDays.value,
+                points: stats.totalPoints,
+                streakDays: controller.streak,
               ),
               const SizedBox(height: 12),
               _GoalCard(
-                minutes: controller.todayMinutes.value,
-                goalMinutes: controller.dailyGoalMinutes.value,
-                onChangeGoal: () => _pickGoal(context),
+                minutes: today?.focusMinutes ?? 0,
+                goalMinutes: goalMinutes,
+                progress: today?.goalProgress ?? 0.0,
+                reached: today?.isGoalReached ?? false,
+                onChangeGoal: () => _changeGoal(context, goalMinutes),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: StatTile(
-                      icon: Icons.timer_outlined,
-                      value: UiFormat.minutes(controller.todayMinutes.value),
-                      label: 'Studied today',
+                      icon: Icons.check_circle_outline,
+                      value: '${stats.totalSessions}',
+                      label: 'Sessions',
+                      color: Colors.green.shade700,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: StatTile(
-                      icon: Icons.check_circle_outline,
-                      value: '${controller.todaySessions.value}',
-                      label: 'Sessions today',
-                      color: Colors.green.shade700,
+                      icon: Icons.timer_outlined,
+                      value: UiFormat.minutes(stats.totalFocusMinutes),
+                      label: 'Focused',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StatTile(
+                      icon: Icons.whatshot_rounded,
+                      value: '${stats.longestStreak}',
+                      label: 'Best streak',
+                      color: Colors.deepOrange,
                     ),
                   ),
                 ],
@@ -125,7 +110,8 @@ class ProgressView extends GetView<ProgressViewModel> {
                 title: 'Badges',
                 trailing: badges.isEmpty
                     ? null
-                    : '$earnedCount of ${badges.length} earned',
+                    : '${controller.unlockedBadgeCount} of ${badges.length} '
+                          'unlocked',
               ),
               const SizedBox(height: 10),
               if (badges.isEmpty)
@@ -144,12 +130,13 @@ class ProgressView extends GetView<ProgressViewModel> {
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
                   ),
-                  itemBuilder: (context, index) {
+                  itemBuilder: (_, index) {
                     final badge = badges[index];
                     return BadgeTile(
                       title: badge.title,
                       description: badge.description,
-                      earned: badge.earned,
+                      icon: iconFromName(badge.iconName),
+                      unlocked: badge.isUnlocked,
                     );
                   },
                 ),
@@ -159,9 +146,10 @@ class ProgressView extends GetView<ProgressViewModel> {
               if (sessions.isEmpty)
                 _InlineEmpty(
                   icon: Icons.history_toggle_off,
-                  text: 'No sessions yet. Your first focus session starts here.',
+                  text: 'No sessions yet. Your first focus session starts '
+                      'here.',
                   actionLabel: 'Start focus',
-                  onAction: () => Get.toNamed(AppRoutes.timer),
+                  onAction: () => Get.toNamed<dynamic>(AppRoutes.timer),
                 )
               else
                 Card(
@@ -169,30 +157,64 @@ class ProgressView extends GetView<ProgressViewModel> {
                     children: [
                       for (var i = 0; i < sessions.length; i++) ...[
                         if (i > 0) const Divider(height: 1),
-                        ListTile(
-                          leading: const Icon(Icons.task_alt_rounded),
-                          title: Text(
-                            '${UiFormat.minutes(sessions[i].durationMinutes)} focus',
-                          ),
-                          subtitle: Text(
-                            UiFormat.dateTime(sessions[i].completedAt),
-                          ),
-                          trailing: Text(
-                            '+${sessions[i].pointsEarned}',
-                            style: textTheme.titleMedium?.copyWith(
-                              color: Colors.amber.shade800,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                        _SessionTile(session: sessions[i]),
                       ],
                     ],
                   ),
+                ),
+              if (sessions.isNotEmpty) const SizedBox(height: 8),
+              if (sessions.isNotEmpty)
+                Text(
+                  'Pull down to refresh.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodySmall,
                 ),
             ],
           ),
         );
       }),
+    );
+  }
+}
+
+class _SessionTile extends StatelessWidget {
+  const _SessionTile({required this.session});
+
+  final StudySession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final when = session.completedAt ?? session.startedAt;
+    final IconData icon = switch (session.status) {
+      SessionStatus.completed => Icons.task_alt_rounded,
+      SessionStatus.active => Icons.timelapse_rounded,
+      SessionStatus.abandoned => Icons.cancel_outlined,
+    };
+    final Color iconColor = switch (session.status) {
+      SessionStatus.completed => Colors.green.shade700,
+      SessionStatus.active => scheme.primary,
+      SessionStatus.abandoned => scheme.outline,
+    };
+    final details = [
+      session.status.label,
+      if (when != null) UiFormat.dateTime(when),
+    ].join(' · ');
+
+    return ListTile(
+      leading: Icon(icon, color: iconColor),
+      title: Text('${UiFormat.minutes(session.plannedMinutes)} focus'),
+      subtitle: Text(details),
+      trailing: session.pointsAwarded > 0
+          ? Text(
+              '+${session.pointsAwarded}',
+              style: textTheme.titleMedium?.copyWith(
+                color: Colors.amber.shade800,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          : null,
     );
   }
 }
@@ -272,18 +294,20 @@ class _GoalCard extends StatelessWidget {
   const _GoalCard({
     required this.minutes,
     required this.goalMinutes,
+    required this.progress,
+    required this.reached,
     required this.onChangeGoal,
   });
 
   final int minutes;
   final int goalMinutes;
+  final double progress;
+  final bool reached;
   final VoidCallback onChangeGoal;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final progress = UiFormat.fraction(minutes, goalMinutes);
-    final reached = goalMinutes > 0 && minutes >= goalMinutes;
 
     return Card(
       child: Padding(
@@ -307,12 +331,13 @@ class _GoalCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Daily goal', style: textTheme.titleMedium),
+                  Text("Today's goal", style: textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     reached
                         ? 'Reached! ${UiFormat.minutes(minutes)} studied 🎉'
-                        : '${UiFormat.minutes(minutes)} of ${UiFormat.minutes(goalMinutes)}',
+                        : '${UiFormat.minutes(minutes)} of '
+                              '${UiFormat.minutes(goalMinutes)}',
                     style: textTheme.bodyMedium,
                   ),
                   Align(

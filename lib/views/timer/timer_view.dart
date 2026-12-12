@@ -9,17 +9,18 @@ import '../widgets/progress_ring.dart';
 import '../widgets/state_panels.dart';
 import '../widgets/ui_format.dart';
 
-/// Focus timer: choose 25/45/60 min, start, pause, resume, complete.
+/// Focus timer: choose a duration, start, pause, resume, give up, complete.
+/// Leaving the app pauses the session (handled by [TimerViewModel]).
 class TimerView extends GetView<TimerViewModel> {
   const TimerView({super.key});
 
-  Future<void> _confirmReset(BuildContext context) async {
+  Future<void> _confirmGiveUp(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('End this session?'),
+        title: const Text('Give up this session?'),
         content: const Text(
-          'The time you have focused so far will not be saved or earn points.',
+          'The time you have focused so far will not earn points.',
         ),
         actions: [
           TextButton(
@@ -28,30 +29,33 @@ class TimerView extends GetView<TimerViewModel> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('End session'),
+            child: const Text('Give up'),
           ),
         ],
       ),
     );
-    if (confirmed == true) controller.reset();
+    if (confirmed == true) await controller.giveUp();
   }
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       final status = controller.status.value;
-      final isActive =
-          status == TimerStatus.running || status == TimerStatus.paused;
+      // Read here (not inside LayoutBuilder) so Obx tracks them.
+      final restoring = controller.isRestoring.value;
+      final otherDevice = controller.hasSessionOnOtherDevice.value;
+      final blockBack =
+          status == TimerStatus.running || status == TimerStatus.finishing;
 
       return PopScope(
-        canPop: !isActive,
+        canPop: !blockBack,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
               const SnackBar(
-                content: Text('End the session before leaving this screen.'),
+                content: Text('Pause the timer before leaving this screen.'),
               ),
             );
         },
@@ -60,24 +64,20 @@ class TimerView extends GetView<TimerViewModel> {
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final dialSize = math.min(
-                  280.0,
-                  math.min(constraints.maxWidth * 0.72, 320.0),
-                );
+                final dialSize = math.min(280.0, constraints.maxWidth * 0.72);
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: math.max(0.0, constraints.maxHeight - 32),
                     ),
-                    child: status == TimerStatus.completed
-                        ? _CompletedPanel(controller: controller)
-                        : _TimerPanel(
-                            controller: controller,
-                            status: status,
-                            dialSize: dialSize,
-                            onReset: () => _confirmReset(context),
-                          ),
+                    child: _buildBody(
+                      context,
+                      status: status,
+                      restoring: restoring,
+                      otherDevice: otherDevice,
+                      dialSize: dialSize,
+                    ),
                   ),
                 );
               },
@@ -87,6 +87,35 @@ class TimerView extends GetView<TimerViewModel> {
       );
     });
   }
+
+  Widget _buildBody(
+    BuildContext context, {
+    required TimerStatus status,
+    required bool restoring,
+    required bool otherDevice,
+    required double dialSize,
+  }) {
+    if (restoring) {
+      return const LoadingPanel(
+        message: 'Checking for an unfinished session…',
+      );
+    }
+    if (otherDevice) {
+      return _OtherDevicePanel(controller: controller);
+    }
+    if (status == TimerStatus.completed) {
+      return _CompletedPanel(controller: controller);
+    }
+    if (status == TimerStatus.finishing) {
+      return _FinishingPanel(controller: controller);
+    }
+    return _TimerPanel(
+      controller: controller,
+      status: status,
+      dialSize: dialSize,
+      onGiveUp: () => _confirmGiveUp(context),
+    );
+  }
 }
 
 class _TimerPanel extends StatelessWidget {
@@ -94,13 +123,13 @@ class _TimerPanel extends StatelessWidget {
     required this.controller,
     required this.status,
     required this.dialSize,
-    required this.onReset,
+    required this.onGiveUp,
   });
 
   final TimerViewModel controller;
   final TimerStatus status;
   final double dialSize;
-  final VoidCallback onReset;
+  final VoidCallback onGiveUp;
 
   @override
   Widget build(BuildContext context) => Obx(() => _buildPanel(context));
@@ -108,18 +137,21 @@ class _TimerPanel extends StatelessWidget {
   Widget _buildPanel(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final totalSeconds = controller.selectedMinutes.value * 60;
     final isIdle = status == TimerStatus.idle;
-    final remaining = isIdle ? totalSeconds : controller.remainingSeconds.value;
-    final elapsedFraction = isIdle
-        ? 0.0
-        : UiFormat.fraction(totalSeconds - remaining, totalSeconds);
+    final isPaused = status == TimerStatus.paused;
+    final busy = controller.isBusy.value;
     final error = controller.error.value;
+    final info = controller.info.value;
+    final interruptions = controller.interruptions.value;
+    // Read so Obx rebuilds every tick.
+    final label = controller.remainingLabel;
+    final progress = isIdle ? 0.0 : controller.progress;
 
     final String statusText = switch (status) {
       TimerStatus.idle => 'Choose how long you want to focus',
       TimerStatus.running => 'Stay focused — put the phone down 📵',
       TimerStatus.paused => 'Paused',
+      TimerStatus.finishing => 'Saving your session…',
       TimerStatus.completed => 'Completed',
     };
 
@@ -130,9 +162,7 @@ class _TimerPanel extends StatelessWidget {
           statusText,
           textAlign: TextAlign.center,
           style: textTheme.titleMedium?.copyWith(
-            color: status == TimerStatus.paused
-                ? scheme.tertiary
-                : scheme.onSurfaceVariant,
+            color: isPaused ? scheme.tertiary : scheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 20),
@@ -146,29 +176,31 @@ class _TimerPanel extends StatelessWidget {
                 ChoiceChip(
                   label: Text('$minutes min'),
                   selected: controller.selectedMinutes.value == minutes,
-                  onSelected: (_) => controller.selectDuration(minutes),
+                  onSelected: controller.canChangeDuration
+                      ? (_) => controller.selectDuration(minutes)
+                      : null,
                 ),
             ],
           ),
           const SizedBox(height: 28),
         ],
         ProgressRing(
-          progress: elapsedFraction,
+          progress: progress,
           size: dialSize,
           strokeWidth: 14,
-          color: status == TimerStatus.paused ? scheme.tertiary : scheme.primary,
+          color: isPaused ? scheme.tertiary : scheme.primary,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                UiFormat.clock(remaining),
+                label,
                 style: textTheme.displayMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
                 isIdle
-                    ? '${controller.selectedMinutes.value} minute session'
+                    ? '+${controller.pointsForSelected} points'
                     : 'remaining',
                 style: textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -177,28 +209,45 @@ class _TimerPanel extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 32),
-        if (error != null) ...[
-          InlineMessage(message: error),
-          const SizedBox(height: 16),
+        if (!isIdle && interruptions > 0) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Left the app $interruptions time${interruptions == 1 ? '' : 's'}',
+            style: textTheme.bodySmall?.copyWith(color: scheme.tertiary),
+          ),
         ],
-        switch (status) {
-          TimerStatus.idle => SizedBox(
+        const SizedBox(height: 28),
+        if (info != null && info.trim().isNotEmpty) ...[
+          InlineMessage(message: info, isError: false),
+          const SizedBox(height: 12),
+        ],
+        if (error != null && error.trim().isNotEmpty) ...[
+          InlineMessage(message: error),
+          const SizedBox(height: 12),
+        ],
+        if (isIdle)
+          SizedBox(
             width: double.infinity,
             height: 56,
             child: FilledButton.icon(
-              onPressed: controller.start,
-              icon: const Icon(Icons.play_arrow_rounded),
+              onPressed: busy ? null : controller.start,
+              icon: busy
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.play_arrow_rounded),
               label: const Text('Start focus'),
             ),
-          ),
-          TimerStatus.running => Row(
+          )
+        else
+          Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: onReset,
+                  onPressed: busy ? null : onGiveUp,
                   icon: const Icon(Icons.stop_rounded),
-                  label: const Text('End'),
+                  label: const Text('Give up'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -206,42 +255,114 @@ class _TimerPanel extends StatelessWidget {
                 flex: 2,
                 child: SizedBox(
                   height: 56,
-                  child: FilledButton.icon(
-                    onPressed: controller.pause,
-                    icon: const Icon(Icons.pause_rounded),
-                    label: const Text('Pause'),
-                  ),
+                  child: isPaused
+                      ? FilledButton.icon(
+                          onPressed: busy ? null : controller.resume,
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('Resume'),
+                        )
+                      : FilledButton.icon(
+                          onPressed: busy ? null : () => controller.pause(),
+                          icon: const Icon(Icons.pause_rounded),
+                          label: const Text('Pause'),
+                        ),
                 ),
               ),
             ],
           ),
-          TimerStatus.paused => Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onReset,
-                  icon: const Icon(Icons.stop_rounded),
-                  label: const Text('End'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 56,
-                  child: FilledButton.icon(
-                    onPressed: controller.resume,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Resume'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          TimerStatus.completed => const SizedBox.shrink(),
-        },
       ],
     );
+  }
+}
+
+class _FinishingPanel extends StatelessWidget {
+  const _FinishingPanel({required this.controller});
+
+  final TimerViewModel controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final error = controller.error.value;
+      if (error == null || controller.isBusy.value) {
+        return const LoadingPanel(
+          message: 'Session complete! Saving your points…',
+        );
+      }
+      return ErrorPanel(
+        title: "Couldn't save your session",
+        message: error,
+        icon: Icons.cloud_off_outlined,
+        retryLabel: 'Try saving again',
+        onRetry: controller.retryCompletion,
+      );
+    });
+  }
+}
+
+class _OtherDevicePanel extends StatelessWidget {
+  const _OtherDevicePanel({required this.controller});
+
+  final TimerViewModel controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Obx(() {
+      final busy = controller.isBusy.value;
+      final info = controller.info.value;
+      final error = controller.error.value;
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircleAvatar(
+            radius: 40,
+            backgroundColor: scheme.tertiaryContainer,
+            child: Icon(
+              Icons.devices_other_rounded,
+              size: 40,
+              color: scheme.onTertiaryContainer,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Session running on another device',
+            textAlign: TextAlign.center,
+            style: textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            info ??
+                'You can only run one focus session at a time. End the other '
+                    'one to start here.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            InlineMessage(message: error),
+          ],
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton(
+              onPressed: busy ? null : controller.endOtherDeviceSession,
+              child: busy
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('End it and start here'),
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 
@@ -251,89 +372,108 @@ class _CompletedPanel extends StatelessWidget {
   final TimerViewModel controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _buildPanel(context));
-
-  Widget _buildPanel(BuildContext context) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final points = controller.lastPointsEarned.value;
-    final error = controller.error.value;
-    final saving = controller.isSaving.value;
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        CircleAvatar(
-          radius: 52,
-          backgroundColor: Colors.amber.shade100,
-          child: Icon(
-            Icons.emoji_events_rounded,
-            size: 56,
-            color: Colors.amber.shade800,
+    return Obx(() {
+      final result = controller.lastResult.value;
+      final minutes = controller.selectedMinutes.value;
+
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircleAvatar(
+            radius: 52,
+            backgroundColor: Colors.amber.shade100,
+            child: Icon(
+              Icons.emoji_events_rounded,
+              size: 56,
+              color: Colors.amber.shade800,
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Session complete!',
-          textAlign: TextAlign.center,
-          style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'You focused for ${UiFormat.minutes(controller.selectedMinutes.value)}. '
-          'Nice job beating the scroll.',
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 20),
-        if (saving)
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+          const SizedBox(height: 20),
+          Text(
+            'Session complete!',
+            textAlign: TextAlign.center,
+            style: textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'You focused for ${UiFormat.minutes(minutes)}. '
+            'Nice job beating the scroll.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (result != null) ...[
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(40),
               ),
-              SizedBox(width: 10),
-              Text('Saving your session…'),
+              child: Text(
+                '+${result.pointsEarned} points',
+                style: textTheme.titleLarge?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Today: ${UiFormat.minutes(result.today.focusMinutes)} of '
+              '${UiFormat.minutes(result.today.goalMinutes)} · '
+              '${result.stats.currentStreakToday}-day streak',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium,
+            ),
+            if (result.newBadges.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text('New badge unlocked!', style: textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final badge in result.newBadges)
+                    Chip(
+                      avatar: Icon(
+                        Icons.military_tech_rounded,
+                        color: Colors.amber.shade800,
+                      ),
+                      label: Text(badge.title),
+                    ),
+                ],
+              ),
             ],
-          )
-        else if (error != null)
-          InlineMessage(message: error)
-        else if (points != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(40),
-            ),
-            child: Text(
-              '+$points points',
-              style: textTheme.titleLarge?.copyWith(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
-              ),
+          ],
+          const SizedBox(height: 32),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: controller.startNewSession,
+              icon: const Icon(Icons.replay_rounded),
+              label: const Text('Start another session'),
             ),
           ),
-        const SizedBox(height: 32),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton.icon(
-            onPressed: saving ? null : controller.reset,
-            icon: const Icon(Icons.replay_rounded),
-            label: const Text('Start another session'),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Get.back<void>(),
+              child: const Text('Back to home'),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: saving ? null : () => Get.back<void>(),
-            child: const Text('Back to home'),
-          ),
-        ),
-      ],
-    );
+        ],
+      );
+    });
   }
 }
