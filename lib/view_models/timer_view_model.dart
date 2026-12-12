@@ -53,6 +53,19 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
   /// [endOtherDeviceSession] to take over.
   final hasSessionOnOtherDevice = false.obs;
 
+  // ---- Pomodoro break (optional, not saved, no points) ----
+
+  /// True right after a completed session: ask "Take a 5-minute break?"
+  /// and call [startBreak] or [skipBreak].
+  final breakOffered = false.obs;
+
+  /// True while the break countdown runs.
+  final isOnBreak = false.obs;
+  final breakRemainingSeconds = 0.obs;
+
+  Timer? _breakTicker;
+  final Stopwatch _breakStopwatch = Stopwatch();
+
   StudySession? _session;
   final Stopwatch _stopwatch = Stopwatch();
   int _accumulatedMs = 0;
@@ -89,6 +102,78 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
 
   int get pointsForSelected => AppConstants.pointsFor(selectedMinutes.value);
 
+  int get breakMinutes => AppConstants.breakMinutes;
+
+  /// "04:59"
+  String get breakRemainingLabel {
+    final minutes = breakRemainingSeconds.value ~/ 60;
+    final seconds = breakRemainingSeconds.value % 60;
+    return '${minutes.toString().padLeft(2, '0')}:'
+        '${seconds.toString().padLeft(2, '0')}';
+  }
+
+  /// For a TextFormField(validator: ...) where the user types minutes.
+  String? validateCustomMinutes(String? value) {
+    final minutes = int.tryParse(value?.trim() ?? '');
+    if (minutes == null) return 'Enter the number of minutes.';
+    if (minutes < AppConstants.minSessionMinutes ||
+        minutes > AppConstants.maxSessionMinutes) {
+      return 'Choose ${AppConstants.minSessionMinutes} to '
+          '${AppConstants.maxSessionMinutes} minutes '
+          '(${AppConstants.maxSessionMinutes ~/ 60} hours).';
+    }
+    return null;
+  }
+
+  /// Sets a user-defined session length in minutes (e.g. 90 for 1.5 hours).
+  /// Returns null on success, or an error message.
+  String? selectCustomDuration(int minutes) {
+    final problem = validateCustomMinutes('$minutes');
+    if (problem != null) return problem;
+    if (!canChangeDuration) return 'Finish or end the current session first.';
+    selectedMinutes.value = minutes;
+    remainingSeconds.value = minutes * 60;
+    return null;
+  }
+
+  /// Starts the optional Pomodoro break countdown.
+  void startBreak() {
+    breakOffered.value = false;
+    _stopBreak();
+    isOnBreak.value = true;
+    breakRemainingSeconds.value = AppConstants.breakMinutes * 60;
+    _breakStopwatch
+      ..reset()
+      ..start();
+    _breakTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      final left =
+          AppConstants.breakMinutes * 60 - _breakStopwatch.elapsed.inSeconds;
+      breakRemainingSeconds.value = left < 0 ? 0 : left;
+      if (left <= 0) {
+        endBreak();
+        info.value = 'Break is over. Ready for the next focus session?';
+      }
+    });
+  }
+
+  /// The user chose not to take a break.
+  void skipBreak() {
+    breakOffered.value = false;
+  }
+
+  /// Ends the break early (or when its time is up).
+  void endBreak() {
+    _stopBreak();
+    isOnBreak.value = false;
+    breakRemainingSeconds.value = 0;
+  }
+
+  void _stopBreak() {
+    _breakTicker?.cancel();
+    _breakTicker = null;
+    _breakStopwatch.stop();
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -99,6 +184,7 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
   @override
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stopBreak();
     if (status.value == TimerStatus.running) {
       _stopTicking();
       unawaited(_saveCheckpoint());
@@ -120,13 +206,17 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
   }
 
   void selectDuration(int minutes) {
-    if (!canChangeDuration || !durationOptions.contains(minutes)) return;
+    if (!canChangeDuration || validateCustomMinutes('$minutes') != null) {
+      return;
+    }
     selectedMinutes.value = minutes;
     remainingSeconds.value = minutes * 60;
   }
 
   Future<void> start() async {
     if (status.value != TimerStatus.idle || isBusy.value) return;
+    endBreak();
+    breakOffered.value = false;
     isBusy.value = true;
     error.value = null;
     info.value = null;
@@ -330,6 +420,7 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
       lastResult.value = result;
       status.value = TimerStatus.completed;
       _session = null;
+      breakOffered.value = true;
     } catch (e) {
       error.value = describeError(e);
       if (errorTypeOf(e) == AppErrorType.sessionConflict) {

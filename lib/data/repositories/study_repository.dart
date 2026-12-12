@@ -146,10 +146,12 @@ class StudyRepository {
   }
 
   Future<StudySession> startSession(int plannedMinutes) async {
-    if (!AppConstants.durationOptions.contains(plannedMinutes)) {
+    if (plannedMinutes < AppConstants.minSessionMinutes ||
+        plannedMinutes > AppConstants.maxSessionMinutes) {
       throw const AppException(
         AppErrorType.invalidInput,
-        'Please choose one of the listed study durations.',
+        'Choose a session between ${AppConstants.minSessionMinutes} and '
+        '${AppConstants.maxSessionMinutes} minutes.',
       );
     }
     try {

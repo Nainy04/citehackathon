@@ -7,7 +7,6 @@ import '../data/repositories/places_repository.dart';
 import '../data/repositories/reviews_repository.dart';
 import '../data/repositories/study_repository.dart';
 import '../data/services/device_id_service.dart';
-import '../data/services/firebase_ai_service.dart';
 import '../data/services/geoapify_places_service.dart';
 import '../data/services/location_service.dart';
 
@@ -33,10 +32,6 @@ class AppBinding extends Bindings {
       permanent: true,
     );
     Get.put<ReviewsRepository>(ReviewsRepository(Get.find()), permanent: true);
-    // A separate AI service instance so the coach never mixes with chat history.
-    Get.put<CoachRepository>(
-      CoachRepository(FirebaseAiService()),
-      permanent: true,
-    );
+    Get.put<CoachRepository>(CoachRepository(), permanent: true);
   }
 }

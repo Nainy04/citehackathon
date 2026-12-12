@@ -108,7 +108,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['status', 'plannedMinutes', 'focusedSeconds',
               'interruptions', 'pointsAwarded', 'deviceId', 'startedAt'])
           && request.resource.data.status == 'active'
-          && request.resource.data.plannedMinutes in [1, 25, 45, 60]
+          && request.resource.data.plannedMinutes is int
+          && request.resource.data.plannedMinutes >= 1
+          && request.resource.data.plannedMinutes <= 240
           && request.resource.data.focusedSeconds == 0
           && request.resource.data.pointsAwarded == 0
           && request.resource.data.startedAt == request.time;

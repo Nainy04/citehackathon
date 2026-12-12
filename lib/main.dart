@@ -1,3 +1,4 @@
+import 'package:cite_hackathon/views/theme/app_theme.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -10,7 +11,6 @@ import 'core/routes/app_pages.dart';
 import 'core/routes/app_routes.dart';
 import 'firebase_options.dart';
 import 'view_models/app_binding.dart';
-import 'views/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

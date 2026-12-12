@@ -19,6 +19,14 @@ abstract final class AppConstants {
 
   static const int defaultDurationMinutes = 25;
 
+  /// Limits for a custom session length typed by the user.
+  /// Must match the plannedMinutes range in firestore.rules.
+  static const int minSessionMinutes = 1;
+  static const int maxSessionMinutes = 240;
+
+  /// Pomodoro: after a completed session the user is offered this break.
+  static const int breakMinutes = 5;
+
   /// Points per focused minute. Must match `pointsFor()` in firestore.rules.
   static const int pointsPerMinute = 2;
 

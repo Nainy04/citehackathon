@@ -33,6 +33,9 @@ class HomeViewModel extends GetxController {
   final stats = Rxn<UserStats>();
   final today = Rxn<DailyProgress>();
 
+  /// Title for the motivation card.
+  String get coachTitle => "Today's motivation";
+
   final coachTip = RxnString();
   final isCoachLoading = false.obs;
   final coachError = RxnString();
