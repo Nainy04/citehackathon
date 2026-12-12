@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,14 +24,31 @@ class PlacesView extends StatefulWidget {
   State<PlacesView> createState() => _PlacesViewState();
 }
 
-class _PlacesViewState extends State<PlacesView> {
+class _PlacesViewState extends State<PlacesView> with WidgetsBindingObserver {
   final PlacesViewModel controller = Get.find<PlacesViewModel>();
   late final TextEditingController _searchController = TextEditingController(
     text: controller.searchQuery.value,
   );
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !controller.isLoading.value &&
+        (controller.errorType.value == AppErrorType.locationDeniedForever ||
+            controller.errorType.value == AppErrorType.locationDisabled)) {
+      unawaited(controller.loadNearby());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }

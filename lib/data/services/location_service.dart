@@ -46,6 +46,18 @@ class LocationService {
         AppErrorType.locationDisabled,
         'Location (GPS) is turned off. Turn it on to find study places near you.',
       );
+    } on PermissionDeniedException {
+      final currentPermission = await Geolocator.checkPermission();
+      if (currentPermission == LocationPermission.deniedForever) {
+        throw const AppException(
+          AppErrorType.locationDeniedForever,
+          'Location permission is blocked. Open app settings and allow location.',
+        );
+      }
+      throw const AppException(
+        AppErrorType.locationDenied,
+        'Android denied the location request. Check the app location permission and try again.',
+      );
     } on TimeoutException {
       final lastKnown = await Geolocator.getLastKnownPosition();
       if (lastKnown != null) {
