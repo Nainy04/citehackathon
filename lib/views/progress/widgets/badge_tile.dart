@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// One badge: coloured when unlocked, greyed out with a lock when not.
+import '../../theme/app_visual_tokens.dart';
+import '../../widgets/spatial_glass.dart';
+
+/// One badge: metallic champagne-gold medallion when unlocked, muted when locked.
 class BadgeTile extends StatelessWidget {
   const BadgeTile({
     super.key,
@@ -17,53 +20,69 @@ class BadgeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final iconBackground = unlocked
-        ? Colors.amber.shade100
-        : scheme.surfaceContainerHighest;
-    final iconColor = unlocked ? Colors.amber.shade800 : scheme.outline;
 
-    return Card(
-      color: unlocked ? null : scheme.surfaceContainerLowest,
+    return SpatialCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      color: unlocked ? tokens.surface : tokens.surface.withValues(alpha: 0.55),
+      borderColor: unlocked
+          ? tokens.gold.withValues(alpha: 0.35)
+          : tokens.border.withValues(alpha: 0.45),
       child: Tooltip(
         message: description,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: iconBackground,
-                child: Icon(
-                  unlocked ? icon : Icons.lock_outline,
-                  color: iconColor,
-                  size: 26,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: unlocked
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          tokens.gold.withValues(alpha: 0.30),
+                          tokens.lavender.withValues(alpha: 0.14),
+                        ],
+                      )
+                    : null,
+                color: unlocked ? null : tokens.elevatedSurface,
+                border: Border.all(
+                  color: unlocked
+                      ? tokens.gold.withValues(alpha: 0.55)
+                      : tokens.border.withValues(alpha: 0.5),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: textTheme.labelLarge?.copyWith(
-                  color: unlocked ? null : scheme.onSurfaceVariant,
-                ),
+              child: Icon(
+                unlocked ? icon : Icons.lock_outline,
+                color: unlocked ? tokens.gold : tokens.textMuted,
+                size: 24,
               ),
-              const SizedBox(height: 2),
-              Text(
-                description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            ),
+            const SizedBox(height: AppSpacing.sm + 2),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: textTheme.labelLarge?.copyWith(
+                color: unlocked ? tokens.textPrimary : tokens.textMuted,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: textTheme.bodySmall?.copyWith(
+                color: unlocked ? tokens.textSecondary : tokens.textMuted,
+              ),
+            ),
+          ],
         ),
       ),
     );

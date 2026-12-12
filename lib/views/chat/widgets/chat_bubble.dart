@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../core/constants/ai_constants.dart';
 import '../../../data/models/chat_message_model.dart';
+import '../../theme/app_visual_tokens.dart';
 
 class ChatBubble extends StatelessWidget {
   const ChatBubble({
@@ -18,23 +19,27 @@ class ChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
 
     final Color backgroundColor;
+    final Color borderColor;
     final Color textColor;
 
     if (message.isError) {
-      backgroundColor = colorScheme.errorContainer;
-      textColor = colorScheme.onErrorContainer;
+      backgroundColor = tokens.error.withValues(alpha: 0.16);
+      borderColor = tokens.error.withValues(alpha: 0.40);
+      textColor = tokens.textPrimary;
     } else if (message.isUser) {
-      backgroundColor = colorScheme.primaryContainer;
-      textColor = colorScheme.onPrimaryContainer;
+      backgroundColor = tokens.heroStart;
+      borderColor = tokens.mint.withValues(alpha: 0.30);
+      textColor = MidnightPalette.primaryText;
     } else {
-      backgroundColor = colorScheme.surfaceContainerHighest;
-      textColor = colorScheme.onSurface;
+      backgroundColor = tokens.surface;
+      borderColor = tokens.border.withValues(alpha: 0.75);
+      textColor = tokens.textPrimary;
     }
 
-    final textStyle = TextStyle(color: textColor, fontSize: 15, height: 1.35);
+    final textStyle = TextStyle(color: textColor, fontSize: 15, height: 1.4);
 
     return Align(
       alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -47,7 +52,8 @@ class ChatBubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(color: borderColor, width: 0.9),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

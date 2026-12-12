@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../view_models/home_view_model.dart';
+import '../theme/app_visual_tokens.dart';
 import '../widgets/goal_picker.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/spatial_glass.dart';
 import '../widgets/state_panels.dart';
 import '../widgets/stat_tile.dart';
 import '../widgets/ui_format.dart';
 
-/// Dashboard: today's goal, points, streak, AI coach tip and shortcuts.
+/// Dashboard: today's goal, points, streak, motivation quote and shortcuts.
 class HomeView extends GetView<HomeViewModel> {
   const HomeView({super.key});
 
@@ -48,124 +50,167 @@ class HomeView extends GetView<HomeViewModel> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppSpatialTokens.of(context);
+
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text('Beat the Scroll'),
         actions: [
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: () => _confirmLogout(context),
-            icon: const Icon(Icons.logout),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: IconButton(
+              tooltip: 'Log out',
+              onPressed: () => _confirmLogout(context),
+              icon: const Icon(Icons.logout_rounded),
+            ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: controller.openTimer,
-        icon: const Icon(Icons.play_arrow_rounded),
-        label: const Text('Start focus'),
-      ),
-      body: Obx(() {
-        final error = controller.error.value;
-        final stats = controller.stats.value;
-        final today = controller.today.value;
-        final user = controller.user.value;
-
-        if (stats == null || today == null) {
-          if (error != null) {
-            return ErrorPanel(
-              title: "Couldn't load your progress",
-              message: error,
-              icon: Icons.cloud_off_outlined,
-              onRetry: () => controller.loadDashboard(refreshTip: true),
-            );
-          }
-          return const LoadingPanel(message: 'Loading your progress…');
-        }
-
-        return RefreshIndicator(
-          onRefresh: () => controller.loadDashboard(refreshTip: true),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            children: [
-              _Greeting(firstName: user?.firstName),
-              const SizedBox(height: 16),
-              if (error != null) ...[
-                InlineMessage(message: error),
-                const SizedBox(height: 12),
-              ],
-              _TodayCard(
-                focusMinutes: today.focusMinutes,
-                goalMinutes: today.goalMinutes,
-                progress: today.goalProgress,
-                reached: today.isGoalReached,
-                minutesLeft: today.minutesLeft,
-                onChangeGoal: () => _changeGoal(context, today.goalMinutes),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+        child: GlassSurface(
+          useBlur: true,
+          borderRadius: AppRadii.pill,
+          borderColor: tokens.mint.withValues(alpha: 0.40),
+          padding: const EdgeInsets.all(6),
+          child: SizedBox(
+            height: 50,
+            child: FilledButton.icon(
+              onPressed: controller.openTimer,
+              style: FilledButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 28),
               ),
-              const SizedBox(height: 12),
-              Row(
+              icon: const Icon(Icons.play_arrow_rounded, size: 22),
+              label: const Text('Start focus'),
+            ),
+          ),
+        ),
+      ),
+      body: SpatialBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Obx(() {
+            final error = controller.error.value;
+            final stats = controller.stats.value;
+            final today = controller.today.value;
+            final user = controller.user.value;
+
+            if (stats == null || today == null) {
+              if (error != null) {
+                return ErrorPanel(
+                  title: "Couldn't load your progress",
+                  message: error,
+                  icon: Icons.cloud_off_outlined,
+                  onRetry: () => controller.loadDashboard(refreshTip: true),
+                );
+              }
+              return const LoadingPanel(message: 'Loading your progress…');
+            }
+
+            return RefreshIndicator(
+              onRefresh: () => controller.loadDashboard(refreshTip: true),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.sm,
+                  AppSpacing.page,
+                  108,
+                ),
                 children: [
-                  Expanded(
-                    child: StatTile(
-                      icon: Icons.stars_rounded,
-                      value: '${controller.totalPoints}',
-                      label: 'Points',
-                      color: Colors.amber.shade800,
-                    ),
+                  _Greeting(firstName: user?.firstName),
+                  const SizedBox(height: AppSpacing.page),
+                  if (error != null) ...[
+                    InlineMessage(message: error),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  _TodayCard(
+                    focusMinutes: today.focusMinutes,
+                    goalMinutes: today.goalMinutes,
+                    progress: today.goalProgress,
+                    reached: today.isGoalReached,
+                    minutesLeft: today.minutesLeft,
+                    onChangeGoal: () => _changeGoal(context, today.goalMinutes),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: StatTile(
-                      icon: Icons.local_fire_department_rounded,
-                      value: '${controller.streak}',
-                      label: 'Day streak',
-                      color: Colors.deepOrange,
-                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: StatTile(
+                          icon: Icons.stars_rounded,
+                          value: '${controller.totalPoints}',
+                          label: 'Points',
+                          color: tokens.lavender,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: StatTile(
+                          icon: Icons.local_fire_department_rounded,
+                          value: '${controller.streak}',
+                          label: 'Day streak',
+                          color: tokens.gold,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: StatTile(
+                          icon: Icons.check_circle_outline,
+                          value: '${today.completedSessions}',
+                          label: 'Sessions today',
+                          color: tokens.mint,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: StatTile(
-                      icon: Icons.check_circle_outline,
-                      value: '${today.completedSessions}',
-                      label: 'Sessions today',
-                      color: Colors.green.shade700,
-                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  _CoachCard(
+                    title: controller.coachTitle,
+                    tip: controller.coachTip.value,
+                    isLoading: controller.isCoachLoading.value,
+                    error: controller.coachError.value,
+                    onRefresh: controller.refreshCoachTip,
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Text(
+                    'Explore',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(color: tokens.textPrimary),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _ActionTile(
+                    icon: Icons.place_outlined,
+                    accent: tokens.cyan,
+                    title: 'Nearby study places',
+                    subtitle: 'Libraries, study centres and cafés near you',
+                    onTap: controller.openPlaces,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _ActionTile(
+                    icon: Icons.favorite_outline,
+                    accent: tokens.error,
+                    title: 'My favourites',
+                    subtitle: 'Places you saved for later',
+                    onTap: controller.openFavourites,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _ActionTile(
+                    icon: Icons.emoji_events_outlined,
+                    accent: tokens.gold,
+                    title: 'Progress & rewards',
+                    subtitle: 'Badges, streak and session history',
+                    onTap: controller.openProgress,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              _CoachCard(
-                tip: controller.coachTip.value,
-                isLoading: controller.isCoachLoading.value,
-                error: controller.coachError.value,
-                onRefresh: controller.refreshCoachTip,
-              ),
-              const SizedBox(height: 24),
-              Text('Explore', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 10),
-              _ActionTile(
-                icon: Icons.place_outlined,
-                title: 'Nearby study places',
-                subtitle: 'Libraries, study centres and cafés near you',
-                onTap: controller.openPlaces,
-              ),
-              const SizedBox(height: 10),
-              _ActionTile(
-                icon: Icons.favorite_outline,
-                title: 'My favourites',
-                subtitle: 'Places you saved for later',
-                onTap: controller.openFavourites,
-              ),
-              const SizedBox(height: 10),
-              _ActionTile(
-                icon: Icons.emoji_events_outlined,
-                title: 'Progress & rewards',
-                subtitle: 'Badges, streak and session history',
-                onTap: controller.openProgress,
-              ),
-            ],
-          ),
-        );
-      }),
+            );
+          }),
+        ),
+      ),
     );
   }
 }
@@ -177,6 +222,7 @@ class _Greeting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     final name = (firstName ?? '').trim();
 
@@ -184,17 +230,18 @@ class _Greeting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Hi, ${name.isEmpty ? 'there' : name} 👋',
+          'Hi, ${name.isEmpty ? 'there' : name}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          style: textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: tokens.textPrimary,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xxs),
         Text(
           'Ready to beat the scroll today?',
-          style: textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
         ),
       ],
     );
@@ -220,76 +267,129 @@ class _TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final onCard = scheme.onPrimaryContainer;
+    const onHero = MidnightPalette.primaryText;
+    const onHeroMuted = MidnightPalette.secondaryText;
 
-    return Card(
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            ProgressRing(
-              progress: progress,
-              size: 104,
-              color: reached ? Colors.green.shade600 : scheme.primary,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${(progress * 100).round()}%',
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: onCard,
-                    ),
-                  ),
-                  Text(
-                    'of goal',
-                    style: textTheme.labelSmall?.copyWith(color: onCard),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Today's focus",
-                    style: textTheme.titleMedium?.copyWith(
-                      color: onCard,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${UiFormat.minutes(focusMinutes)} of '
-                    '${UiFormat.minutes(goalMinutes)}',
-                    style: textTheme.bodyMedium?.copyWith(color: onCard),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    reached
-                        ? 'Goal reached — great work! 🎉'
-                        : '${UiFormat.minutes(minutesLeft)} to go',
-                    style: textTheme.bodySmall?.copyWith(color: onCard),
-                  ),
-                  TextButton.icon(
-                    onPressed: onChangeGoal,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      foregroundColor: onCard,
-                    ),
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Change goal'),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.page),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.glass),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [tokens.heroStart, tokens.heroEnd],
         ),
+        border: Border.all(
+          color: MidnightPalette.electricMint.withValues(alpha: 0.25),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.24),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          ProgressRing(
+            progress: progress,
+            size: 106,
+            strokeWidth: 10,
+            color: reached
+                ? MidnightPalette.success
+                : MidnightPalette.electricMint,
+            trackColor: Colors.white.withValues(alpha: 0.14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${(progress * 100).round()}%',
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: onHero,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  'of goal',
+                  style: textTheme.labelSmall?.copyWith(color: onHeroMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Today's focus",
+                  style: textTheme.titleMedium?.copyWith(
+                    color: onHero,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '${UiFormat.minutes(focusMinutes)} of '
+                  '${UiFormat.minutes(goalMinutes)}',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: onHero,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  reached
+                      ? 'Goal reached — great work!'
+                      : '${UiFormat.minutes(minutesLeft)} to go',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: reached ? MidnightPalette.electricMint : onHeroMuted,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                InkWell(
+                  onTap: onChangeGoal,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.edit_outlined,
+                          size: 14,
+                          color: MidnightPalette.electricMint,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Change goal',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: onHero,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -297,12 +397,14 @@ class _TodayCard extends StatelessWidget {
 
 class _CoachCard extends StatelessWidget {
   const _CoachCard({
+    required this.title,
     required this.tip,
     required this.isLoading,
     required this.error,
     required this.onRefresh,
   });
 
+  final String title;
   final String? tip;
   final bool isLoading;
   final String? error;
@@ -310,7 +412,7 @@ class _CoachCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     final tipText = tip;
     final errorText = error;
@@ -324,46 +426,76 @@ class _CoachCard extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           SizedBox(width: 10),
-          Expanded(child: Text('Your study coach is thinking…')),
+          Expanded(child: Text("Loading today's quote…")),
         ],
       );
     } else if (errorText != null) {
       body = Text(
-        "Couldn't get a tip right now. $errorText",
-        style: textTheme.bodyMedium?.copyWith(color: scheme.error),
+        "Couldn't load a quote right now. $errorText",
+        style: textTheme.bodyMedium?.copyWith(color: tokens.error),
       );
     } else if (tipText != null && tipText.trim().isNotEmpty) {
-      body = Text(tipText, style: textTheme.bodyMedium);
+      body = Text(
+        tipText,
+        style: textTheme.bodyMedium?.copyWith(
+          color: tokens.textPrimary,
+          height: 1.45,
+        ),
+      );
     } else {
       body = Text(
-        'Complete a session to get a personal study tip.',
-        style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        'Tap refresh for a fresh study quote.',
+        style: textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.auto_awesome, color: scheme.tertiary, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('AI study coach', style: textTheme.titleSmall),
+    return SpatialCard(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.lg,
+      ),
+      borderColor: tokens.lavender.withValues(alpha: 0.30),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: tokens.lavender.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
                 ),
-                IconButton(
-                  tooltip: 'New tip',
-                  onPressed: isLoading ? null : onRefresh,
-                  icon: const Icon(Icons.refresh),
+                child: Icon(
+                  Icons.auto_awesome,
+                  color: tokens.lavender,
+                  size: 16,
                 ),
-              ],
-            ),
-            Padding(padding: const EdgeInsets.only(right: 8), child: body),
-          ],
-        ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'New quote',
+                onPressed: isLoading ? null : onRefresh,
+                icon: Icon(Icons.refresh, color: tokens.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: body,
+          ),
+        ],
       ),
     );
   }
@@ -372,31 +504,68 @@ class _CoachCard extends StatelessWidget {
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.icon,
+    required this.accent,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
+  final Color accent;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: scheme.secondaryContainer,
-          child: Icon(icon, color: scheme.onSecondaryContainer),
-        ),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
+    final tokens = AppSpatialTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return SpatialCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 14,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: Border.all(
+                color: accent.withValues(alpha: 0.30),
+                width: 0.8,
+              ),
+            ),
+            child: Icon(icon, color: accent, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Icon(Icons.chevron_right_rounded, color: tokens.textMuted),
+        ],
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_visual_tokens.dart';
+
 /// Circular progress (0..1) with any widget in the middle.
 class ProgressRing extends StatelessWidget {
   const ProgressRing({
@@ -9,6 +11,7 @@ class ProgressRing extends StatelessWidget {
     this.size = 120,
     this.strokeWidth = 10,
     this.color,
+    this.trackColor,
   });
 
   final double progress;
@@ -16,11 +19,13 @@ class ProgressRing extends StatelessWidget {
   final double size;
   final double strokeWidth;
   final Color? color;
+  final Color? trackColor;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final value = progress.isNaN ? 0.0 : progress.clamp(0.0, 1.0);
+    final activeColor = color ?? tokens.mint;
 
     return SizedBox.square(
       dimension: size,
@@ -29,12 +34,20 @@ class ProgressRing extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: size,
-            child: CircularProgressIndicator(
-              value: value,
-              strokeWidth: strokeWidth,
-              strokeCap: StrokeCap.round,
-              color: color ?? scheme.primary,
-              backgroundColor: scheme.surfaceContainerHighest,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: value),
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              builder: (context, animatedValue, _) {
+                return CircularProgressIndicator(
+                  value: animatedValue,
+                  strokeWidth: strokeWidth,
+                  strokeCap: StrokeCap.round,
+                  color: activeColor,
+                  backgroundColor:
+                      trackColor ?? tokens.border.withValues(alpha: 0.45),
+                );
+              },
             ),
           ),
           Padding(

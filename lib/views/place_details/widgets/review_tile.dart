@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_visual_tokens.dart';
 import '../../widgets/rating_stars.dart';
 import '../../widgets/ui_format.dart';
 
@@ -22,26 +23,34 @@ class ReviewTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     final trimmed = userName.trim();
     final name = trimmed.isEmpty ? 'Student' : trimmed;
     final date = createdAt;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: scheme.tertiaryContainer,
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tokens.lavender.withValues(alpha: 0.16),
+              border: Border.all(
+                color: tokens.lavender.withValues(alpha: 0.35),
+              ),
+            ),
             child: Text(
               name.characters.first.toUpperCase(),
-              style: TextStyle(color: scheme.onTertiaryContainer),
+              style: textTheme.labelLarge?.copyWith(color: tokens.lavender),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,22 +62,29 @@ class ReviewTile extends StatelessWidget {
                         isMine ? '$name (you)' : name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: tokens.textPrimary,
+                        ),
                       ),
                     ),
                     if (date != null)
                       Text(
                         UiFormat.dateTime(date),
                         style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                          color: tokens.textMuted,
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xxs),
                 RatingStars(rating: rating.toDouble(), size: 16),
                 const SizedBox(height: 6),
-                Text(comment, style: textTheme.bodyMedium),
+                Text(
+                  comment,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),

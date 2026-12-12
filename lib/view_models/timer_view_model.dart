@@ -11,6 +11,7 @@ import '../data/models/session_result.dart';
 import '../data/models/study_session.dart';
 import '../data/models/timer_status.dart';
 import '../data/repositories/study_repository.dart';
+import '../views/widgets/ui_format.dart';
 import 'fake_mode.dart';
 
 /// Focus timer: choose a duration, start, pause, resume, complete.
@@ -83,13 +84,8 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
     return (1 - remainingSeconds.value / totalSeconds).clamp(0.0, 1.0).toDouble();
   }
 
-  /// "24:59"
-  String get remainingLabel {
-    final minutes = remainingSeconds.value ~/ 60;
-    final seconds = remainingSeconds.value % 60;
-    return '${minutes.toString().padLeft(2, '0')}:'
-        '${seconds.toString().padLeft(2, '0')}';
-  }
+  /// "24:59" or "1:30:00" when an hour or more remains.
+  String get remainingLabel => UiFormat.clock(remainingSeconds.value);
 
   bool get canChangeDuration =>
       status.value == TimerStatus.idle && !isBusy.value;
@@ -331,6 +327,8 @@ class TimerViewModel extends GetxController with WidgetsBindingObserver {
   /// After a completed session, go back to choosing a duration.
   void startNewSession() {
     if (status.value != TimerStatus.completed) return;
+    endBreak();
+    breakOffered.value = false;
     _resetToIdle();
     lastResult.value = null;
   }

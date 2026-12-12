@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_visual_tokens.dart';
+import 'spatial_glass.dart';
+
 /// Centered spinner with an optional message.
 class LoadingPanel extends StatelessWidget {
   const LoadingPanel({super.key, this.message});
@@ -8,20 +11,33 @@ class LoadingPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppSpatialTokens.of(context);
     final text = message;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.section),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tokens.mint.withValues(alpha: 0.10),
+                border: Border.all(color: tokens.mint.withValues(alpha: 0.25)),
+              ),
+              child: CircularProgressIndicator(
+                strokeWidth: 2.8,
+                color: tokens.mint,
+              ),
+            ),
             if (text != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 text,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: tokens.textSecondary),
               ),
             ],
           ],
@@ -54,50 +70,70 @@ class ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     final secondary = secondaryLabel;
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.section),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: scheme.errorContainer,
-                child: Icon(icon, size: 36, color: scheme.onErrorContainer),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+          child: GlassSurface(
+            padding: const EdgeInsets.all(AppSpacing.section),
+            borderColor: tokens.error.withValues(alpha: 0.35),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tokens.error.withValues(alpha: 0.14),
+                    border: Border.all(
+                      color: tokens.error.withValues(alpha: 0.32),
+                    ),
+                  ),
+                  child: Icon(icon, size: 32, color: tokens.error),
                 ),
-              ),
-              if (onRetry != null) ...[
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(retryLabel),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleLarge,
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(retryLabel),
+                    ),
+                  ),
+                ],
+                if (secondary != null && onSecondary != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: onSecondary,
+                      child: Text(secondary),
+                    ),
+                  ),
+                ],
               ],
-              if (secondary != null && onSecondary != null) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: onSecondary, child: Text(secondary)),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -124,42 +160,58 @@ class EmptyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     final label = actionLabel;
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.section),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: scheme.secondaryContainer,
-                child: Icon(icon, size: 36, color: scheme.onSecondaryContainer),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+          child: GlassSurface(
+            padding: const EdgeInsets.all(AppSpacing.section),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tokens.cyan.withValues(alpha: 0.14),
+                    border: Border.all(
+                      color: tokens.cyan.withValues(alpha: 0.32),
+                    ),
+                  ),
+                  child: Icon(icon, size: 32, color: tokens.cyan),
                 ),
-              ),
-              if (label != null && onAction != null) ...[
-                const SizedBox(height: 24),
-                FilledButton.tonal(onPressed: onAction, child: Text(label)),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleLarge,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                if (label != null && onAction != null) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonal(
+                      onPressed: onAction,
+                      child: Text(label),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -182,20 +234,19 @@ class InlineMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final background = isError
-        ? scheme.errorContainer
-        : scheme.secondaryContainer;
-    final foreground = isError
-        ? scheme.onErrorContainer
-        : scheme.onSecondaryContainer;
+    final tokens = AppSpatialTokens.of(context);
+    final accent = isError ? tokens.error : tokens.cyan;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,15 +254,14 @@ class InlineMessage extends StatelessWidget {
           Icon(
             icon ?? (isError ? Icons.error_outline : Icons.info_outline),
             size: 20,
-            color: foreground,
+            color: accent,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               message,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: foreground),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: tokens.textPrimary),
             ),
           ),
         ],

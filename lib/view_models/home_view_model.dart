@@ -50,7 +50,8 @@ class HomeViewModel extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    unawaited(loadDashboard(refreshTip: true));
+    unawaited(refreshCoachTip());
+    unawaited(loadDashboard());
   }
 
   Future<void> loadDashboard({bool refreshTip = false}) async {
@@ -74,31 +75,23 @@ class HomeViewModel extends GetxController {
     } finally {
       isLoading.value = false;
     }
-    if (refreshTip && error.value == null) {
+    if (refreshTip) {
       unawaited(refreshCoachTip());
     }
   }
 
-  /// Asks Gemini for one short study tip based on today's progress.
+  /// Fetches a motivational quote for the dashboard card.
   Future<void> refreshCoachTip() async {
-    final currentStats = stats.value;
-    final currentToday = today.value;
-    if (currentStats == null || currentToday == null || isCoachLoading.value) {
+    if (isCoachLoading.value) {
       return;
     }
     isCoachLoading.value = true;
     coachError.value = null;
     try {
-      coachTip.value = AiConstants.useFakeData
-          ? await fakeResult(
-              () =>
-                  'You are 50 minutes from your goal: two 25-minute sessions '
-                  'before dinner will get you there.',
-            )
-          : await _coachRepository.fetchTip(
-              stats: currentStats,
-              today: currentToday,
-            );
+      coachTip.value = await _coachRepository.fetchTip(
+        stats: stats.value,
+        today: today.value,
+      );
     } catch (e) {
       coachError.value = describeError(e);
     } finally {

@@ -28,8 +28,8 @@ class CoachRepository {
   /// Returns a quote, never the same one twice in a row.
   /// [stats] and [today] are kept for a future personalised version.
   Future<String> fetchTip({
-    required UserStats stats,
-    required DailyProgress today,
+    UserStats? stats,
+    DailyProgress? today,
   }) async {
     var index = _random.nextInt(quotes.length);
     if (index == _lastIndex) index = (index + 1) % quotes.length;

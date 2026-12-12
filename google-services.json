@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "178545922239",
+    "project_id": "citehackathon",
+    "storage_bucket": "citehackathon.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:178545922239:android:ca754d71447a392131360a",
+        "android_client_info": {
+          "package_name": "com.example.cite_hackathon"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "178545922239-q7d6r0kudf14co3kh953oa6sergjv0lg.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD5NedLLRNzs_aSOSE3Bm4qoJ2_vypzgpI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "178545922239-q7d6r0kudf14co3kh953oa6sergjv0lg.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "178545922239-ndjifqn3td2hjv9ou8pnt2omfn3s599l.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.citeHackathon"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

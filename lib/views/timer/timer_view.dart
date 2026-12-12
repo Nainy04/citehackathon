@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../data/models/timer_status.dart';
 import '../../view_models/timer_view_model.dart';
-import '../widgets/progress_ring.dart';
+import '../theme/app_visual_tokens.dart';
+import '../widgets/spatial_glass.dart';
 import '../widgets/state_panels.dart';
 import '../widgets/ui_format.dart';
 
@@ -60,27 +63,35 @@ class TimerView extends GetView<TimerViewModel> {
             );
         },
         child: Scaffold(
+          extendBodyBehindAppBar: true,
           appBar: AppBar(title: const Text('Focus timer')),
-          body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final dialSize = math.min(280.0, constraints.maxWidth * 0.72);
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: math.max(0.0, constraints.maxHeight - 32),
+          body: SpatialBackground(
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final dialSize = math.min(292.0, constraints.maxWidth * 0.74);
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.sm,
+                      AppSpacing.page,
+                      AppSpacing.section,
                     ),
-                    child: _buildBody(
-                      context,
-                      status: status,
-                      restoring: restoring,
-                      otherDevice: otherDevice,
-                      dialSize: dialSize,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(0.0, constraints.maxHeight - 32),
+                      ),
+                      child: _buildBody(
+                        context,
+                        status: status,
+                        restoring: restoring,
+                        otherDevice: otherDevice,
+                        dialSize: dialSize,
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -96,9 +107,7 @@ class TimerView extends GetView<TimerViewModel> {
     required double dialSize,
   }) {
     if (restoring) {
-      return const LoadingPanel(
-        message: 'Checking for an unfinished session…',
-      );
+      return const LoadingPanel(message: 'Checking for an unfinished session…');
     }
     if (otherDevice) {
       return _OtherDevicePanel(controller: controller);
@@ -135,7 +144,7 @@ class _TimerPanel extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() => _buildPanel(context));
 
   Widget _buildPanel(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     final isIdle = status == TimerStatus.idle;
     final isPaused = status == TimerStatus.paused;
@@ -149,8 +158,8 @@ class _TimerPanel extends StatelessWidget {
 
     final String statusText = switch (status) {
       TimerStatus.idle => 'Choose how long you want to focus',
-      TimerStatus.running => 'Stay focused — put the phone down 📵',
-      TimerStatus.paused => 'Paused',
+      TimerStatus.running => 'Stay focused — put the phone down',
+      TimerStatus.paused => 'Session paused',
       TimerStatus.finishing => 'Saving your session…',
       TimerStatus.completed => 'Completed',
     };
@@ -158,14 +167,31 @@ class _TimerPanel extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          statusText,
-          textAlign: TextAlign.center,
-          style: textTheme.titleMedium?.copyWith(
-            color: isPaused ? scheme.tertiary : scheme.onSurfaceVariant,
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: (isPaused ? tokens.gold : tokens.surface).withValues(
+              alpha: isPaused ? 0.14 : 0.75,
+            ),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(
+              color: (isPaused ? tokens.gold : tokens.border).withValues(
+                alpha: 0.65,
+              ),
+            ),
+          ),
+          child: Text(
+            statusText,
+            textAlign: TextAlign.center,
+            style: textTheme.labelLarge?.copyWith(
+              color: isPaused ? tokens.gold : tokens.textSecondary,
+            ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.page),
         if (isIdle) ...[
           Wrap(
             alignment: WrapAlignment.center,
@@ -180,96 +206,116 @@ class _TimerPanel extends StatelessWidget {
                       ? (_) => controller.selectDuration(minutes)
                       : null,
                 ),
+              ChoiceChip(
+                label: Text(
+                  controller.durationOptions.contains(
+                        controller.selectedMinutes.value,
+                      )
+                      ? 'Custom'
+                      : 'Custom (${UiFormat.minutes(controller.selectedMinutes.value)})',
+                ),
+                selected: !controller.durationOptions.contains(
+                  controller.selectedMinutes.value,
+                ),
+                onSelected: controller.canChangeDuration
+                    ? (_) => _showCustomDurationDialog(context, controller)
+                    : null,
+              ),
             ],
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.section),
         ],
-        ProgressRing(
+        FocusTimerOrb(
           progress: progress,
+          timeLabel: label,
+          subtitle: isIdle
+              ? '+${controller.pointsForSelected} points'
+              : (isPaused ? 'paused' : 'remaining'),
           size: dialSize,
-          strokeWidth: 14,
-          color: isPaused ? scheme.tertiary : scheme.primary,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: textTheme.displayMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                isIdle
-                    ? '+${controller.pointsForSelected} points'
-                    : 'remaining',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+          isPaused: isPaused,
+          isIdle: isIdle,
         ),
         if (!isIdle && interruptions > 0) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Left the app $interruptions time${interruptions == 1 ? '' : 's'}',
-            style: textTheme.bodySmall?.copyWith(color: scheme.tertiary),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: tokens.gold.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(color: tokens.gold.withValues(alpha: 0.35)),
+            ),
+            child: Text(
+              'Left the app $interruptions time${interruptions == 1 ? '' : 's'}',
+              style: textTheme.bodySmall?.copyWith(color: tokens.gold),
+            ),
           ),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: AppSpacing.section),
         if (info != null && info.trim().isNotEmpty) ...[
           InlineMessage(message: info, isError: false),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
         ],
         if (error != null && error.trim().isNotEmpty) ...[
           InlineMessage(message: error),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
         ],
-        if (isIdle)
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: busy ? null : controller.start,
-              icon: busy
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.play_arrow_rounded),
-              label: const Text('Start focus'),
-            ),
-          )
-        else
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: busy ? null : onGiveUp,
-                  icon: const Icon(Icons.stop_rounded),
-                  label: const Text('Give up'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 56,
-                  child: isPaused
-                      ? FilledButton.icon(
-                          onPressed: busy ? null : controller.resume,
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Resume'),
-                        )
-                      : FilledButton.icon(
-                          onPressed: busy ? null : () => controller.pause(),
-                          icon: const Icon(Icons.pause_rounded),
-                          label: const Text('Pause'),
+        GlassSurface(
+          useBlur: true,
+          borderRadius: AppRadii.glass,
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: isIdle
+              ? SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton.icon(
+                    onPressed: busy ? null : controller.start,
+                    icon: busy
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Start focus'),
+                  ),
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 54,
+                        child: OutlinedButton.icon(
+                          onPressed: busy ? null : onGiveUp,
+                          icon: const Icon(Icons.stop_rounded),
+                          label: const Text('Give up'),
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 54,
+                        child: isPaused
+                            ? FilledButton.icon(
+                                onPressed: busy ? null : controller.resume,
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('Resume'),
+                              )
+                            : FilledButton.icon(
+                                onPressed: busy
+                                    ? null
+                                    : () => controller.pause(),
+                                icon: const Icon(Icons.pause_rounded),
+                                label: const Text('Pause'),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+        ),
       ],
     );
   }
@@ -307,60 +353,73 @@ class _OtherDevicePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
 
     return Obx(() {
       final busy = controller.isBusy.value;
       final info = controller.info.value;
       final error = controller.error.value;
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircleAvatar(
-            radius: 40,
-            backgroundColor: scheme.tertiaryContainer,
-            child: Icon(
-              Icons.devices_other_rounded,
-              size: 40,
-              color: scheme.onTertiaryContainer,
-            ),
+
+      return Center(
+        child: GlassSurface(
+          padding: const EdgeInsets.all(AppSpacing.section),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: tokens.lavender.withValues(alpha: 0.14),
+                  border: Border.all(
+                    color: tokens.lavender.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  Icons.devices_other_rounded,
+                  size: 38,
+                  color: tokens.lavender,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'Session running on another device',
+                textAlign: TextAlign.center,
+                style: textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                info ??
+                    'You can only run one focus session at a time. End the '
+                        'other one to start here.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: tokens.textSecondary,
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                InlineMessage(message: error),
+              ],
+              const SizedBox(height: AppSpacing.section),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: busy ? null : controller.endOtherDeviceSession,
+                  child: busy
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('End it and start here'),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Session running on another device',
-            textAlign: TextAlign.center,
-            style: textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            info ??
-                'You can only run one focus session at a time. End the other '
-                    'one to start here.',
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            InlineMessage(message: error),
-          ],
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              onPressed: busy ? null : controller.endOtherDeviceSession,
-              child: busy
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('End it and start here'),
-            ),
-          ),
-        ],
+        ),
       );
     });
   }
@@ -373,26 +432,48 @@ class _CompletedPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
 
     return Obx(() {
       final result = controller.lastResult.value;
       final minutes = controller.selectedMinutes.value;
+      final breakOffered = controller.breakOffered.value;
+      final isOnBreak = controller.isOnBreak.value;
+      final breakLabel = controller.breakRemainingLabel;
+      final info = controller.info.value;
 
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(
-            radius: 52,
-            backgroundColor: Colors.amber.shade100,
+          Container(
+            width: 100,
+            height: 100,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  tokens.gold.withValues(alpha: 0.28),
+                  tokens.gold.withValues(alpha: 0.08),
+                ],
+              ),
+              border: Border.all(color: tokens.gold.withValues(alpha: 0.45)),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.gold.withValues(alpha: 0.22),
+                  blurRadius: 24,
+                ),
+              ],
+            ),
             child: Icon(
               Icons.emoji_events_rounded,
-              size: 56,
-              color: Colors.amber.shade800,
+              size: 50,
+              color: tokens.gold,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.page),
           Text(
             'Session complete!',
             textAlign: TextAlign.center,
@@ -400,43 +481,48 @@ class _CompletedPanel extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'You focused for ${UiFormat.minutes(minutes)}. '
             'Nice job beating the scroll.',
             textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
           ),
           if (result != null) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.page),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
               decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(40),
+                color: tokens.lavender.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: Border.all(
+                  color: tokens.lavender.withValues(alpha: 0.40),
+                ),
               ),
               child: Text(
                 '+${result.pointsEarned} points',
                 style: textTheme.titleLarge?.copyWith(
-                  color: scheme.onPrimaryContainer,
+                  color: tokens.lavender,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Today: ${UiFormat.minutes(result.today.focusMinutes)} of '
               '${UiFormat.minutes(result.today.goalMinutes)} · '
               '${result.stats.currentStreakToday}-day streak',
               textAlign: TextAlign.center,
-              style: textTheme.bodyMedium,
+              style: textTheme.bodyMedium?.copyWith(
+                color: tokens.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
             if (result.newBadges.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Text('New badge unlocked!', style: textTheme.titleMedium),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
@@ -446,7 +532,7 @@ class _CompletedPanel extends StatelessWidget {
                     Chip(
                       avatar: Icon(
                         Icons.military_tech_rounded,
-                        color: Colors.amber.shade800,
+                        color: tokens.gold,
                       ),
                       label: Text(badge.title),
                     ),
@@ -454,7 +540,24 @@ class _CompletedPanel extends StatelessWidget {
               ),
             ],
           ],
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSpacing.section),
+          if (breakOffered) ...[
+            _PomodoroBreakPromptCard(
+              breakMinutes: controller.breakMinutes,
+              onStartBreak: controller.startBreak,
+              onSkipBreak: controller.skipBreak,
+            ),
+            const SizedBox(height: AppSpacing.page),
+          ] else if (isOnBreak) ...[
+            _PomodoroBreakActiveCard(
+              remainingLabel: breakLabel,
+              onEndBreak: controller.endBreak,
+            ),
+            const SizedBox(height: AppSpacing.page),
+          ] else if (info != null && info.trim().isNotEmpty) ...[
+            InlineMessage(message: info, isError: false),
+            const SizedBox(height: AppSpacing.page),
+          ],
           SizedBox(
             width: double.infinity,
             height: 52,
@@ -464,16 +567,236 @@ class _CompletedPanel extends StatelessWidget {
               label: const Text('Start another session'),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () => Get.back<void>(),
+              onPressed: () {
+                controller.endBreak();
+                Get.back<void>();
+              },
               child: const Text('Back to home'),
             ),
           ),
         ],
       );
     });
+  }
+}
+
+Future<void> _showCustomDurationDialog(
+  BuildContext context,
+  TimerViewModel controller,
+) async {
+  final current = controller.selectedMinutes.value;
+  final hoursController = TextEditingController(text: '${current ~/ 60}');
+  final minutesController = TextEditingController(text: '${current % 60}');
+
+  final chosenMinutes = await showDialog<int>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          final hours = int.tryParse(hoursController.text.trim()) ?? 0;
+          final mins = int.tryParse(minutesController.text.trim()) ?? 0;
+          final totalMinutes = hours * 60 + mins;
+          final errorText = controller.validateCustomMinutes('$totalMinutes');
+          final tokens = AppSpatialTokens.of(context);
+          final textTheme = Theme.of(context).textTheme;
+
+          return AlertDialog(
+            title: const Text('Custom focus duration'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: hoursController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'Hours',
+                          hintText: '0',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: TextField(
+                        controller: minutesController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'Minutes',
+                          hintText: '25',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  errorText ??
+                      'Total: ${UiFormat.minutes(totalMinutes)} '
+                          '(+${AppConstants.pointsFor(totalMinutes)} points)',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: errorText != null
+                        ? tokens.error
+                        : tokens.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: errorText == null
+                    ? () => Navigator.of(dialogContext).pop(totalMinutes)
+                    : null,
+                child: const Text('Set'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  hoursController.dispose();
+  minutesController.dispose();
+
+  if (chosenMinutes != null) {
+    controller.selectCustomDuration(chosenMinutes);
+  }
+}
+
+class _PomodoroBreakPromptCard extends StatelessWidget {
+  const _PomodoroBreakPromptCard({
+    required this.breakMinutes,
+    required this.onStartBreak,
+    required this.onSkipBreak,
+  });
+
+  final int breakMinutes;
+  final VoidCallback onStartBreak;
+  final VoidCallback onSkipBreak;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppSpatialTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return GlassSurface(
+      useBlur: true,
+      borderRadius: AppRadii.lg,
+      borderColor: tokens.cyan.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.coffee_rounded, color: tokens.cyan),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Take a $breakMinutes-minute break?',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Pomodoro tip: step away, stretch, or grab water before your '
+            'next session.',
+            style: textTheme.bodySmall?.copyWith(color: tokens.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onSkipBreak,
+                  child: const Text('Skip break'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onStartBreak,
+                  icon: const Icon(Icons.coffee_outlined),
+                  label: Text('${breakMinutes}m break'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PomodoroBreakActiveCard extends StatelessWidget {
+  const _PomodoroBreakActiveCard({
+    required this.remainingLabel,
+    required this.onEndBreak,
+  });
+
+  final String remainingLabel;
+  final VoidCallback onEndBreak;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppSpatialTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return GlassSurface(
+      useBlur: true,
+      borderRadius: AppRadii.lg,
+      borderColor: tokens.cyan.withValues(alpha: 0.40),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        children: [
+          Icon(Icons.coffee_rounded, color: tokens.cyan, size: 28),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Break time',
+                  style: textTheme.labelLarge?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                Text(
+                  remainingLabel,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton(onPressed: onEndBreak, child: const Text('End break')),
+        ],
+      ),
+    );
   }
 }

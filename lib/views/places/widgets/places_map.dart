@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../data/models/study_place.dart';
+import '../../theme/app_visual_tokens.dart';
 
 /// Map of nearby places centred on the student, one marker per place.
 class PlacesMap extends StatelessWidget {
@@ -22,7 +23,7 @@ class PlacesMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = AppSpatialTokens.of(context);
     final me = LatLng(userLatitude, userLongitude);
 
     return FlutterMap(
@@ -40,30 +41,55 @@ class PlacesMap extends StatelessWidget {
             for (final place in places)
               Marker(
                 point: LatLng(place.latitude, place.longitude),
-                width: 44,
-                height: 44,
+                width: 46,
+                height: 46,
                 alignment: Alignment.topCenter,
                 child: GestureDetector(
                   onTap: () => onOpenPlace(place),
                   child: Tooltip(
                     message: place.name,
-                    child: Icon(
-                      Icons.location_on,
-                      size: 44,
-                      color: scheme.primary,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: MidnightPalette.obsidianBackground.withValues(
+                          alpha: 0.85,
+                        ),
+                        border: Border.all(
+                          color: MidnightPalette.electricMint,
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.location_on,
+                        size: 24,
+                        color: MidnightPalette.electricMint,
+                      ),
                     ),
                   ),
                 ),
               ),
             Marker(
               point: me,
-              width: 22,
-              height: 22,
+              width: 24,
+              height: 24,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.blue,
+                  color: tokens.cyan,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: tokens.cyan.withValues(alpha: 0.5),
+                      blurRadius: 10,
+                    ),
+                  ],
                 ),
               ),
             ),
