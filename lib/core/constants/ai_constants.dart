@@ -32,4 +32,17 @@ abstract final class AiConstants {
   static const String appCheckDebugToken = String.fromEnvironment(
     'APP_CHECK_DEBUG_TOKEN',
   );
+
+  /// Opt-in fake data for UI work: `--dart-define=FAKE_DATA=true`.
+  /// Never switched on automatically when a real call fails.
+  static const bool useFakeData = bool.fromEnvironment('FAKE_DATA');
+
+  /// With FAKE_DATA, makes every fake call fail: `--dart-define=FAKE_ERROR=true`.
+  static const bool fakeError = bool.fromEnvironment('FAKE_ERROR');
+
+  /// Simulated network delay used in fake mode.
+  static const Duration fakeDelay = Duration(milliseconds: 800);
+
+  /// Maximum wait for the dashboard study-coach tip.
+  static const Duration coachTipTimeout = Duration(seconds: 30);
 }

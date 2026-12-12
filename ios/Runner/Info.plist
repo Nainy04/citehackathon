@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to find libraries, cafes and study centres near you.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Microphone access is required to record voice messages for AI detection.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
